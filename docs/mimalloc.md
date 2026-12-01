@@ -1,12 +1,12 @@
-# mimalloc を Visual Studio のプロジェクトに導入する手順
+# .lib を用いて mimalloc を使う方法（Visual Studio / MSBuild）
 
-Marionette に mimalloc を静的ライブラリとして組み込んだ時の手順と設定です。ほかの Visual Studio（MSBuild / .vcxproj）のプロジェクトでも同じ手順で組み込めるように書いています。
+mimalloc を**静的ライブラリ（.lib）**としてビルドし、Visual Studio の C++ プロジェクトから使う方法をまとめました。Marionette での実際の設定（`ThirdParty/mimalloc/mimalloc-static.vcxproj` を ProjectReference でリンクする形）を例にしています。公式の資料を読んで確かめた内容と、Marionette で決めたことを分けて書いています。
 
 関係するファイルは次のとおりです。
 
 | ファイル | 役割 |
 |---|---|
-| `ThirdParty/mimalloc/include/`・`src/`・`LICENSE` | mimalloc のソース（上流からそのまま写したもの） |
+| `ThirdParty/mimalloc/include/`・`src/`・`LICENSE` | mimalloc v3.6.1 のソース（上流からそのまま写したもの） |
 | `ThirdParty/mimalloc/mimalloc-static.vcxproj` | mimalloc の静的ライブラリ `mimalloc-static.lib` を作るプロジェクト |
 | `ThirdParty/mimalloc/VERSION.txt` | 同梱した版とコミット |
 | `Marionette.vcxproj` | インクルードパス・`/Zc:__cplusplus`・mimalloc-static への ProjectReference |
@@ -16,7 +16,65 @@ Marionette に mimalloc を静的ライブラリとして組み込んだ時の�
 
 ---
 
-## 1. 前提と方針
+## 0. この文書について
+
+### 記述の根拠の示し方
+
+各項目の頭に、何を根拠にしたかを付けています。
+
+| 印 | 意味 |
+|---|---|
+| **【公式】** | mimalloc の公式資料（README・公式サイト・`bin/readme.md`）に書かれていることを確かめた。出典の URL と節名を付ける |
+| **【ソース】** | 公式の文章にはないが、mimalloc v3.6.1 のソース・`CMakeLists.txt`・上流の VS プロジェクトで確かめた |
+| **【実測】** | Marionette で実際にビルド・実行して確かめた |
+| **【判断】** | 公式資料では確かめられず、自分の判断・事前知識・推測で決めた |
+
+### 読んだ資料（2026-12-01 に取得）
+
+| 資料 | URL | 版 | 読んだ範囲 |
+|---|---|---|---|
+| README | https://github.com/microsoft/mimalloc/blob/v3.6.1/readme.md | タグ v3.6.1 | Building・Using the Library・Environment Options・Secure/Debug/Guarded Mode・Overriding Standard Malloc・Getting the best performance（1〜710行目） |
+| README（新しい版） | https://github.com/microsoft/mimalloc/blob/main3/readme.md （既定ブランチ main3）と dev3 | v3.7.2 時点 | Static override・Dynamic override の節を v3.6.1 と比べた |
+| README（古い版） | https://github.com/microsoft/mimalloc/blob/main/readme.md （`master` を指定しても同じ内容が返る） | v3.4.5 時点 | Static override・Dynamic Override on Windows の節を比べた |
+| 公式サイト | https://microsoft.github.io/mimalloc/ の `index.html`・`using.html`・`overrides.html`・`build.html`・`environment.html`・`bench.html`・`group__arenas.html`・`group__build__options.html`・`group__cpp.html` | 表示は「3.7/2.5/1.15」（**v3.7 系の内容**） | 全文 |
+| redirect の説明 | https://github.com/microsoft/mimalloc/blob/v3.6.1/bin/readme.md | タグ v3.6.1 | Windows Override の節 |
+| CMake の設定 | https://github.com/microsoft/mimalloc/blob/v3.6.1/CMakeLists.txt | タグ v3.6.1 | オプション・ソース一覧・`MI_DEBUG`・`MI_OVERRIDE`・静的ライブラリのターゲットのあたり |
+| 上流の VS プロジェクト | v3.6.1 の `ide/vs2022/mimalloc-lib.vcxproj` | タグ v3.6.1 | ソース一覧・構成ごとの設定 |
+| vcpkg のポート | https://github.com/microsoft/vcpkg/tree/4702e381dbbd9b54d3f7e1eb565cd8981c1814cd/ports/mimalloc | 2026-11-14 | `vcpkg.json`・`portfile.cmake`（付録のみ） |
+
+- 公式サイトは v3.7 系の内容です。Marionette が使う v3.6.1 と違うところがあるかもしれないので、v3.6.1 の README・ソースで確かめられたものを優先して書いています。
+- ソースの取得元は https://github.com/microsoft/mimalloc.git のタグ `v3.6.1`（commit `56dc5eb80145f9a3ba7ca23d47c6a248b9d8586c`）です。
+
+---
+
+## 1. 要点
+
+### .lib で mimalloc を使う時に、できること・できないこと
+
+| やりたいこと | .lib（静的リンク）で | 根拠 |
+|---|---|---|
+| `mi_malloc` などの API を使う | **できる**（公式の推奨の使い方） | 【公式】README「Using the Library」 |
+| C++ の `new` / `delete` を mimalloc にする | **できる**。`mimalloc-new-delete.h` を1つのソースファイルでだけ include する | 【公式】README「Using the Library」、公式サイト using.html「C++」 |
+| STL コンテナで使う | **できる**。`mi_stl_allocator<T>` がある（Marionette は自前の `memsys::HeapAllocator<T>`） | 【公式】README「Using the Library」、group__cpp.html |
+| CRT の `malloc` / `free` を置き換える（CRT が `/MD`） | **.lib だけではできない**。`mimalloc.dll` と `mimalloc-redirect.dll` を使う動的な置き換えが要る | 【公式】README「Dynamic Override on Windows」、bin/readme.md |
+| CRT の `malloc` / `free` を置き換える（CRT が `/MT`） | **できる**。ただし静的 CRT の Release（`/MT`）と、`mimalloc(-debug).obj` をリンクする（.lib ではなく .obj）。`/MTd` は不可 | 【公式】README「Static override」の Note、overrides.html「Static override」 |
+| DLL なしで配る | **できる**（静的リンクなので） | 【実測】`dumpbin /dependents` |
+
+Marionette は CRT が `/MD` です。そのため CRT の `malloc` は置き換えず、mimalloc を使う確保は heapsys（`memsys::Malloc` など）と new/delete に限っています（【判断】）。
+
+### 公式が示す方法と、Marionette の実装の対応
+
+| 公式が示す方法 | 根拠 | Marionette の実装 |
+|---|---|---|
+| `ide/vs2022/mimalloc.sln` の `mimalloc-lib` プロジェクトで静的ライブラリをビルドする | 【公式】README「Building › Windows」、build.html「Windows」 | `mimalloc-lib.vcxproj` と同じソース一覧で、`ThirdParty/mimalloc/mimalloc-static.vcxproj` を作った（3-1） |
+| CMake で `mimalloc-static` ターゲットをビルドし、`target_link_libraries(myapp PUBLIC mimalloc-static)` でリンクする | 【公式】README「Using the Library」、using.html「CMake」 | CMake は使わない。MSBuild の ProjectReference でリンクする（3-2） |
+| `src/static.c` を自分のプロジェクトで直接ビルドする（Single Source） | 【公式】README「Single Source」、build.html「Single Source」 | 以前はこの方法だった（コミット 17bd715〜476df23）。今は静的ライブラリ |
+| `<mimalloc.h>` を include し、ライブラリをリンクして `mi_` の API を使う | 【公式】README「Using the Library」 | heapsys が `mi_malloc` などを包む（5章） |
+| `mimalloc-new-delete.h` を1つのソースファイルでだけ include する | 【公式】README「Using the Library」 | `heapsys.cpp` でだけ include する（4章） |
+
+---
+
+## 1-2. 前提と方針
 
 ### 前提
 
@@ -30,19 +88,18 @@ Marionette に mimalloc を静的ライブラリとして組み込んだ時の�
 
 mimalloc のソースをリポジトリに同梱し、専用のプロジェクトで**静的ライブラリ（.lib）**をビルドします。それをアプリのプロジェクトから ProjectReference でリンクします。
 
-- **vcpkg を使わない理由:** Marionette は以前のコミットで freeglut と vcpkg を外し、Win32 と WGL だけで動くようにしました。mimalloc のためだけに vcpkg を戻すのは避けました。また vcpkg の `x64-windows` トリプレットだと mimalloc は DLL になり、exe の隣に配る必要があります。
-- **ソースを同梱する理由:** 版をリポジトリの中で固定でき、ソースを取得した後はネットワークなしでビルドできます。
-- **静的ライブラリにする理由:**
+- **静的ライブラリにする理由（【判断】）:**
   - mimalloc のビルド設定（言語の版・定義・警告）を、アプリのプロジェクトから切り離して持てます。
   - 上流の Visual Studio 用プロジェクト（`ide/vs2022/mimalloc-lib.vcxproj`）と同じソース群でビルドできます。
   - 複数のアプリやツールのプロジェクトから、同じ .lib を参照できます。
   - exe に静的リンクされるので、DLL は要りません。
-
-> 以前は `src/static.c`（全ソースを `#include` でまとめた単一翻訳単位）を、アプリのプロジェクトに直接入れてコンパイルしていました。今は静的ライブラリ方式に変えています。
+- **vcpkg を使わない理由（【判断】）:** ソースを同梱すれば、版をリポジトリの中で固定でき、ネットワークなしでビルドでき、ビルド設定も自分で決められます。一度 vcpkg 方式に変えて動くことを確かめたうえで（コミット 3510946）、この方式に戻しました。vcpkg で入れる方法は付録に書いています。
 
 ---
 
 ## 2. mimalloc のソースを取得して配置する
+
+**根拠:** 【公式】ソースは GitHub から取得する（公式サイト build.html「Building」：`git clone https://github.com/microsoft/mimalloc`）。`src/static.c` を使う場合は `include` フォルダーをインクルードパスに足す（README「Single Source」）。【判断】版の選び方（リリースから少し経った版）と、`include/`・`src/`・`LICENSE` の3つだけを写すことは、自分で決めた。
 
 1. 上流のリポジトリから、使いたい版のタグを取得します。リリース直後の版は避け、出てから少し経った版を選びます。Marionette では、作業時点で1か月ほど前に出ていた **v3.6.1** を使いました。
 
@@ -75,6 +132,11 @@ mimalloc のソースをリポジトリに同梱し、専用のプロジェク�
 ## 3. プロジェクトの設定
 
 ### 3-1. 静的ライブラリのプロジェクト（`ThirdParty/mimalloc/mimalloc-static.vcxproj`）
+
+**根拠:**
+- 【公式】Windows では `ide/vs2022/mimalloc.sln` の `mimalloc-lib` プロジェクトが静的ライブラリを作る（README「Building › Windows」、build.html「Windows」）。CMake でも `mimalloc-static` ターゲットとして作れる（README「Using the Library」、using.html「CMake」）。
+- 【ソース】下のソース一覧は、v3.6.1 の `ide/vs2022/mimalloc-lib.vcxproj` で x64 の時にコンパイルするものと、`CMakeLists.txt` の `mi_sources`（107〜136行目。`free.c` と `alloc-override.c` はコメントアウトされている）の両方と同じ。
+- 【判断】上流の VS プロジェクトを使わずに自分のプロジェクトを作ったのは、ツールセット（v145）・構成（x64 だけ）・出力先をアプリに合わせるため。
 
 上流の `ide/vs2022/mimalloc-lib.vcxproj` を基にして、構成と CRT をアプリに合わせたプロジェクトを、`ThirdParty/mimalloc/` に新しく作りました。要点は次のとおりです（全体は実ファイルを見てください）。
 
@@ -182,8 +244,8 @@ mimalloc のソースをリポジトリに同梱し、専用のプロジェク�
 |---|---|---|---|
 | ツールセット | v143 | v145 | アプリに合わせる |
 | 構成 | Win32 / x64 / ARM64 / ARM64EC | x64 Debug / Release | アプリに合わせる |
-| 言語 | C++20 | **C++17** | 下の「C++17 にする理由」を参照 |
-| `MI_DEBUG`（Debug） | 3 | 指定しない（既定の 2） | 3 は内部の検査がとても重く、ゲームの Debug 実行には向かないため |
+| 言語 | C++20 | **C++17** | 上流の CMake ビルドも C++17。下の「C++17 にする理由」を参照 |
+| `MI_DEBUG`（Debug） | 3 | 指定しない（既定の 2） | 公式の既定（CMake のデバッグビルド）が 2（INTERNAL）。3（FULL）は検査がとても重く、ゲームの Debug 実行には向かないため |
 | `EnableEnhancedInstructionSet`（Release） | AVX2 | 指定しない | AVX2 のない CPU でも動かすため |
 | 警告レベル | Level4 | Level3 | 第三者のソースの警告でアプリのビルド結果を汚さないため（Level3 で警告0件） |
 | 出力先 | `out/msvc-x64/...`、`mimalloc.lib` | `obj/x64/<構成>/mimalloc-static/lib/mimalloc-static.lib` | 生成物をアプリの `obj/` の下にまとめるため |
@@ -191,6 +253,8 @@ mimalloc のソースをリポジトリに同梱し、専用のプロジェク�
 `MI_OPT_FREE=1`・`CompileAsCpp`・`/Zc:__cplusplus`・`BufferSecurityCheck=false`・`/GL` なしは、上流と同じです。
 
 #### C++17 にする理由（`[[likely]]` 問題）
+
+【ソース】上流の `CMakeLists.txt` は `set(CMAKE_CXX_STANDARD 17)`（5行目）で、MSVC では C++ としてコンパイルし（`MI_USE_CXX` の既定。259〜264行目）、`/Zc:__cplusplus` を付けます（277行目）。つまり、公式の CMake ビルドも C++17 です。C++20 なのは上流の VS プロジェクトだけです。【実測】v145 でその C++20 の設定のままビルドすると、次の理由でエラーになりました。
 
 `include/mimalloc/decl.h` は、C++20 の時に次の定義を選びます。
 
@@ -204,6 +268,8 @@ mimalloc のソースをリポジトリに同梱し、専用のプロジェク�
 同梱したソースには手を入れず、ライブラリ全体を C++17 でコンパイルして避けました。アプリ側は C++20 のままで問題ありません（`mimalloc.h` などの公開ヘッダーは、C++20 でも問題なくコンパイルできます）。
 
 #### 静的ライブラリでも起動・終了処理が動く理由
+
+【公式】Windows での初期化方法の既定は `MI_WIN_INIT=CRT_TLS` です（公式サイト group__build__options.html）。以下は【ソース】で確かめたことです。
 
 mimalloc の起動・終了処理は、`src/prim/windows/prim.c` の TLS コールバックで動きます。このファイルには `#pragma comment(linker, "/INCLUDE:_mi_tls_callback_pre")` などが書かれていて、.lib からリンクした時にもコールバックが外れないようになっています。アプリ側で何かを追加する必要はありません。
 
@@ -288,7 +354,15 @@ msbuild Marionette.vcxproj -p:Configuration=Release -p:Platform=x64             
 
 ## 4. グローバルな new / delete を置き換える
 
-`heapsys.cpp`（1つの翻訳単位）でだけ、次のように include します。
+### 公式の説明
+
+- **【公式】** C++ では、グローバルな `new` / `delete` も mimalloc にすることが推奨されています。`mimalloc-new-delete.h` を、プロジェクトの**1つのソースファイルでだけ** include します（README「Using the Library」、公式サイト using.html「C++」）。
+- **【公式】** Windows で動的な置き換え（DLL）を使う場合も、C++ では同じく `mimalloc-new-delete.h` を1つのソースファイルで include することが推奨されています（README「Dynamic Override on Windows」）。
+- **【公式】** 公式サイト（v3.7）は、静的な置き換え（`mimalloc.o` をリンクする方法）の時は、すでに演算子が定義されるので `mimalloc-new-delete.h` を include しないように、と書いています（`-DMI_OVERRIDE_CXX=OFF` でビルドした時を除く。using.html「C++」）。v3.7 の README にも同じ趣旨の注記があります（「Static override」）。**v3.6.1 の README にはこの注記はありません。** Marionette は静的な置き換え（`.obj`）を使っていないので、`mimalloc-new-delete.h` の include は今のままで公式の説明と矛盾しません。
+
+### Marionette での書き方
+
+`heapsys.cpp`（1つの翻訳単位）でだけ、次のように include しています。
 
 ```cpp
 #include <mimalloc.h>
@@ -299,9 +373,12 @@ msbuild Marionette.vcxproj -p:Configuration=Release -p:Platform=x64             
 #include <mimalloc-new-delete.h>
 ```
 
-`mimalloc-new-delete.h` は、置き換え用の `operator new` / `operator delete` の**定義**を含んでいます。2つ以上の `.cpp` で include すると、リンク時に定義が重複します。このヘッダーはアプリ側の `.cpp` で include します。静的ライブラリの中には入れません。
+- **【ソース】** `mimalloc-new-delete.h` は、置き換え用の `operator new` / `operator delete` の**定義**を含んでいます。2つ以上の `.cpp` で include すると、リンク時に定義が重複します。
+- **【ソース】** mimalloc の静的ライブラリには new/delete の定義は入っていないので、アプリ側の `.cpp` で include します。`MI_OVERRIDE` を定義してビルドした静的ライブラリやオブジェクトは事情が違うので、その場合は上の公式の注記を見てください。
 
-`/Zc:__cplusplus` を付けた状態で有効になる20種類は、次のとおりです（行番号は v3.6.1）。
+### 有効になる20種類
+
+`/Zc:__cplusplus` を付けた状態では、次の20種類が有効になります（**【ソース】** v3.6.1 の `include/mimalloc-new-delete.h`。行番号もこの版のもの）。
 
 | 行 | 定義 | 呼ぶ関数 |
 |---|---|---|
@@ -317,18 +394,25 @@ msbuild Marionette.vcxproj -p:Configuration=Release -p:Platform=x64             
 | 61 / 62 | `new` / `new[]`（`align_val_t, nothrow_t`） | `mi_new_aligned_nothrow` |
 
 - 47〜48行目は `#if (__cplusplus >= 201402L || _MSC_VER >= 1916)` の中にあります。`_MSC_VER` の条件があるので、`/Zc:__cplusplus` がなくても有効です。
-- 52〜62行目は、`/Zc:__cplusplus` がないと無効になります（3-2 を参照）。
+- 52〜62行目は `#if (__cplusplus > 201402L && defined(__cpp_aligned_new))` の中にあるので、`/Zc:__cplusplus` がないと無効になります（3-2 を参照）。**【実測】** `/Zc:__cplusplus` なしでは、aligned の `new` が mimalloc を通りませんでした。
+- **【公式】** 公式サイトの「List of Overrides」（overrides.html）にも、置き換わる C++ の演算子として、通常版・nothrow 版・aligned 版の `new` と `delete` が並んでいます。
 
-### CRT の malloc / free は置き換わらない
+### CRT の malloc / free の扱い
 
-- 静的リンクした mimalloc は、`malloc` / `free` / `realloc` などの CRT の関数を置き換えません。CRT の DLL（ucrtbase.dll）の中の呼び出しまで差し替えるには、mimalloc を DLL としてリンクしたうえで、`mimalloc-redirect.dll` をプロセスに読み込ませる仕組みが要ります。
-- Marionette ではそこまでせず、C 形式の確保は `memsys::Malloc` などの heapsys の関数を使う、と決めました。
-- `new` / `delete` が mimalloc を使うので、STL コンテナも既定のアロケータのまま mimalloc から確保されます。
-- `strdup` など、CRT が中で `malloc` するものは CRT のヒープのままです。その戻り値は `free` で解放し、`memsys::Free` に渡さないでください。
+- **【公式】** Windows で CRT の `malloc` / `free` まで置き換える方法は、2つあります。
+  1. **動的な置き換え**（README「Dynamic Override on Windows」、bin/readme.md「Windows Override」）：CRT は DLL（`/MD` か `/MDd`）を使い、`mimalloc.dll`（`MI_OVERRIDE=ON` でビルド）の `mimalloc.dll.lib` をリンクし、`mimalloc-redirect.dll` を `mimalloc.dll` と同じフォルダーに置きます。`mimalloc.dll` が実行時に確実に読み込まれるよう、`main` で `mi_version()` などを呼びます。公式はこちらを推奨の方法としています（「Dynamic override」）。
+  2. **静的な置き換え**（README「Static override」の Note、overrides.html「Static override」）：静的 CRT の Release（`/MT`）と、静的な `mimalloc(-debug).obj` をリンクします（CRT のライブラリより先にリンクして、こちらの定義を優先させる）。デバッグ版の CRT（`/MTd`）には対応していません。置き換わるのは malloc 系・`_aligned_*`・`_expand`・`_msize`・`_strdup`・`_wcsdup` で、`_dupenv_s`・`_getcwd(NULL,..)`・`_fullpath(NULL,..)`・`_tempnam` は CRT のヒープのままです。
+- **【ソース】** v3.6.1 の `src/alloc/alloc-override.c` では、静的な置き換えは `#if defined(MI_MALLOC_OVERRIDE) && !defined(_DLL)` の中にあります（48行目）。つまり `/MD`（`_DLL` が定義される）では、静的には置き換わりません。`/MTd` でビルドすると `#error` になります（156〜158行目）。
+- **【判断】** Marionette は CRT が `/MD` で、mimalloc は .lib で静的リンクしています。この組み合わせでは、CRT の `malloc` / `free` は置き換わりません。そこで C 形式の確保は、heapsys の関数（`memsys::Malloc` など）を使うと決めました。`/MT` に変えて静的な置き換えをすることもできますが、GameInput などほかのライブラリとの CRT の組み合わせを確かめる必要があるので、していません。
+- **【公式】** 公式の推奨の使い方は「`<mimalloc.h>` を include し、ライブラリをリンクして、確保には `mi_malloc` の API だけを使う」ことです（README「Using the Library」）。mimalloc は `VirtualAlloc` などの安全な OS の呼び出しだけを使うので、同じプログラムのほかのアロケーター（CRT のヒープなど）と共存できます（同じ節）。heapsys はこの使い方に当たります。
+- **【判断】** `new` / `delete` が mimalloc を使うので、STL コンテナも既定のアロケータのまま mimalloc から確保されます（**【実測】** 7章の例で確かめた）。
+- **【判断】** `strdup` など、CRT が中で `malloc` するものは CRT のヒープのままです。その戻り値は `free` で解放し、`memsys::Free` に渡さないでください。
 
 ---
 
 ## 5. アロケータ層 heapsys
+
+**根拠:** 【公式】公式の推奨の使い方は、`<mimalloc.h>` を include し、確保に `mi_malloc` の API を使うこと（README「Using the Library」）。STL 用には公式の `mi_stl_allocator<T>` もある（同じ節、group__cpp.html）。【判断】mimalloc の名前をアプリのコードに出さないよう、薄い層（heapsys）で包み、STL 用のアロケータも自前（`memsys::HeapAllocator<T>`）にした。`mi_stl_allocator<T>` をそのまま使ってもかまわない。
 
 `heapsys.h` は mimalloc の名前を外に出さない、薄い層です。名前空間は `memsys` です。
 
@@ -370,11 +454,16 @@ namespace memsys {
 
 ## 6. memsys のアリーナとプールを mimalloc の上に載せる
 
+**根拠:** この章の設計（塊方式）は【判断】です。mimalloc のアリーナについての記述だけ【公式】で確かめています。
+
 もともとの memsys は、起動時に `VirtualAlloc( MEM_RESERVE )` で 1 GiB のアドレス空間を予約し、使った分だけ `MEM_COMMIT` するアリーナでした。これを heapsys（mimalloc）の上に載せ替えました。公開 API（`Allocate` / `Mark` / `ResetTo` / `New` / `NewArray` / `Pool` / `ObjectPool`）の意味は変えていません。
 
-### 予約してから少しずつコミットする使い方はできない
+### なぜ塊方式にしたか
 
-mimalloc は、確保した領域を必ず使える状態（Windows ではコミット済み）で返します。そのため、1 GiB を1回で確保すると、その場で 1 GiB がコミットされてしまいます。「アドレス空間だけ予約して、後から少しずつコミットする」使い方はできません。
+- **【公式】** mimalloc 自身も、大きな領域（ふつう 1 GiB 以上の「アリーナ」）を OS から予約し、その中から確保しています（公式サイト group__arenas.html「Detailed Description」、README「Environment Options」の `MIMALLOC_ARENA_EAGER_COMMIT`）。Windows では、アリーナは既定では最初にまとめてコミットせず、必要な分だけコミットします（`MIMALLOC_ARENA_EAGER_COMMIT=2` が既定で、オーバーコミットのある OS でだけ最初にコミットする。同じ節）。
+- **【公式】** アプリから、OS のメモリを予約して専用のアリーナにする API もあります。`mi_reserve_os_memory_ex(size, commit, allow_large, exclusive, &arena_id)` で予約し、`mi_heap_new_in_arena(arena_id)` で、そのアリーナからだけ確保するヒープを作れます（group__arenas.html）。**【ソース】** v3.6.1 の `mimalloc.h` にも、この2つは宣言されています。
+- **【判断】** 一方で、`mi_malloc` などで 1 GiB を1回で確保すると、返ってきた領域はすぐ使える必要があるので、その分はコミットされると考えています（公式の資料では確かめていません）。従来の memsys は「1 GiB を1回で予約し、先頭から詰めて使った分だけコミットする」作りでした。これを `mi_malloc` の1回の確保に置き換えるとコミットが増えてしまうので、必要な時だけ塊を足す方式にしました。
+- **【判断】** 上の専用のアリーナ（`mi_reserve_os_memory_ex` を `commit=false` で予約し、`mi_heap_new_in_arena` で確保する）を使えば、mimalloc の中で予約とコミットを分けられる可能性があります。ただし、memsys の「通しの位置で Mark / ResetTo する」使い方にそのまま合うかは確かめていません。今の塊方式は動いているので、変えていません。
 
 ### 塊（チャンク）方式
 
@@ -410,6 +499,8 @@ mimalloc は、確保した領域を必ず使える状態（Windows ではコミ
 ---
 
 ## 7. プログラム例：この方式でオブジェクトを確保する
+
+**根拠:** 【実測】この章の例は、すべて実際にビルドして動かした。new/delete を `mimalloc-new-delete.h` で置き換えることと、`mi_is_in_heap_region` は【公式】の機能（README「Using the Library」、公式サイトの API 一覧）。
 
 この章の例は、すべて Marionette の `heapsys.h` / `memsys.h` と `mimalloc-static.lib` を使ってビルドし、x64 Debug / Release で動くことを確かめたものです（`/std:c++20 /permissive- /utf-8 /Zc:__cplusplus`）。例2・4で使う `Particle` は、例2で定義しています。
 
@@ -601,6 +692,8 @@ void Example7()
 
 ## 8. 動作確認の方法
 
+**根拠:** 【公式】`MIMALLOC_SHOW_STATS=1` で終了時に統計が、`MIMALLOC_VERBOSE=1` で詳しいメッセージが出る（README「Environment Options」、公式サイト environment.html）。README には「(in the debug version)」とあり、公式サイト（v3.7）は「デバッグビルドがいちばん詳しい」と書いている。【実測】Marionette では Release でも統計が出た。そのほかの確認方法（起動ログ・dumpbin・テスト）は【判断】で、すべて実際に試している。
+
 ### ビルド
 
 - アプリをビルドすると、`obj\x64\<構成>\mimalloc-static\lib\mimalloc-static.lib` ができ、リンクされます。
@@ -663,50 +756,77 @@ dumpbin /dependents bin\x64\Release\Marionette.exe
 
 ---
 
-## 9. 注意点・既知の問題・更新手順
+## 9. 注意点・既知の問題・版の上げ方
 
 ### 注意点
 
-- `mimalloc-new-delete.h` は、必ずアプリ側の1つの翻訳単位でだけ include します。
-- `/Zc:__cplusplus` を外すと、aligned 版の new/delete が黙って CRT に戻ります。エラーも警告も出ません。
-- CRT の `malloc` で確保したものを `memsys::Free` に渡したり、その逆をしたりしないでください。
-- mimalloc-static とアプリの CRT（`/MD`・`/MDd`）は揃えてください。揃っていないと、リンク時に `LNK2038`（RuntimeLibrary の不一致）や `LNK4098`（既定のライブラリの衝突）が出たり、CRT が2つ混ざって正しく動かなかったりします。`UseDebugLibraries` を構成ごとにアプリと同じにしておけば揃います。
-- mimalloc の起動・終了処理は、TLS コールバックで自動的に動きます（3-1 を参照）。`main` の前後で `new` しても大丈夫です。ただし `memsys::Shutdown()` は `main` の中で呼び、アリーナの塊を返してから終わってください。
+- **【公式】** `mimalloc-new-delete.h` は、必ず1つのソースファイルでだけ include します（README「Using the Library」）。
+- **【ソース】【実測】** `/Zc:__cplusplus` を外すと、aligned 版の new/delete が黙って CRT に戻ります。エラーも警告も出ません。
+- **【判断】** CRT の `malloc` で確保したものを `memsys::Free` に渡したり、その逆をしたりしないでください（`/MD` の静的リンクでは CRT の `malloc` は置き換わらないため。4章を参照）。
+- **【判断】** mimalloc-static とアプリの CRT（`/MD`・`/MDd`）は揃えてください。`UseDebugLibraries` を構成ごとにアプリと同じにしておけば揃います。揃っていない時のリンクエラー（`LNK2038` など）は事前知識で書いていて、試してはいません。
+- **【公式】** Windows での初期化方法の既定は `CRT_TLS` です（公式サイト group__build__options.html の `MI_WIN_INIT`）。**【ソース】** v3.6.1 の `src/prim/windows/prim.c` には `#pragma comment(linker, "/INCLUDE:_mi_tls_callback_pre")` などがあり、.lib からリンクしても TLS コールバックが外れません。**【実測】** 終了時に `MIMALLOC_SHOW_STATS` の統計が出るので、終了処理も動いています。
+- **【判断】** `main` の前後で `new` しても大丈夫です。ただし `memsys::Shutdown()` は `main` の中で呼び、アリーナの塊を返してから終わってください。
 
 ### 既知の問題（原因は未特定）
 
 1. **`MIMALLOC_SHOW_STATS=1` の時に、終了時に落ちることがある（2回、未再現）**
    - 動作確認で約35回起動したうち2回、どちらも Release で `MIMALLOC_SHOW_STATS=1` を付けて出力をファイルにリダイレクトしていた時です。
-   - 1回目は `gameinputredist.dll` の中でのアクセス違反でした。落ちたのは GameInput のワーカースレッドで、そのスタックに Marionette や mimalloc のコードはありませんでした。GameInput の終了処理とそのスレッドとの競合だと推測しています（確かめてはいません）。
-   - 2回目は mimalloc の `mi_process_unwind_once`（`src/heap/process.c:674`）の中でした。`MIMALLOC_SHOW_STATS` を付けた時だけ動く終了時の統計出力（`mi_subproc_stats_print_out`）の中で、上流のソースのコメントにも、解放済みの thread_locals に触る可能性があると書かれています。普段の起動では、このコードは通りません。
-   - 変更前（`/Zc:__cplusplus` なし）と変更後のビルドを同じ条件で20回ずつ起動した時は、どちらも0回でした。クラッシュダンプは `%LOCALAPPDATA%\CrashDumps\Marionette.exe.*.dmp` に残っています。調べる時は、Release の PDB と一緒に WinDbg で開いてください。
+   - 1回目は `gameinputredist.dll` の中でのアクセス違反でした。落ちたのは GameInput のワーカースレッドで、そのスタックに Marionette や mimalloc のコードはありませんでした。GameInput の終了処理とそのスレッドとの競合だと推測しています（【判断】確かめてはいません）。
+   - 2回目は mimalloc の `mi_process_unwind_once`（`src/heap/process.c:674`）の中でした。`MIMALLOC_SHOW_STATS` を付けた時だけ動く終了時の統計出力（`mi_subproc_stats_print_out`）の中です。**【ソース】** 上流のソースのコメントにも、ここは解放済みの thread_locals に触る可能性があると書かれています。普段の起動では、このコードは通りません。
+   - その後、同じ条件で20回ずつ起動した時は再現しませんでした。クラッシュダンプは `%LOCALAPPDATA%\CrashDumps\Marionette.exe.*.dmp` に残っています。調べる時は、Release の PDB と一緒に WinDbg で開いてください。
 2. **標準出力をリダイレクトして起動すると、まれに出力が全部消える（mimalloc を入れる前からある）**
    - 終了コードは 0 で、クラッシュの記録もありません。それなのに、標準出力が空になります（起動時のログも含めて全部）。
-   - 同じ条件で15回ずつ起動すると、次のとおりでした。
+   - 同じ条件で15回ずつ起動すると、次のとおりでした（【実測】）。
      - mimalloc を入れる前のコミット（6cacb72）：4回
      - `static.c` 方式：6回
      - 静的ライブラリ方式：3〜5回
-   - mimalloc とは関係なく、以前からある問題です。
-   - 終了処理の途中でプロセスが終わり、CRT が最後にバッファーを書き出す処理が動いていないように見えます。原因は調べていません。
-   - コンソールに直接出す時（リダイレクトしない時）は、出力が行ごとに書き出されるので影響は小さいはずです。
+   - mimalloc とは関係なく、以前からある問題です。原因は調べていません。
 
 ### mimalloc の版を上げる手順
 
 1. 新しい版のタグを取得し、`ThirdParty/mimalloc/` の `include/`・`src/`・`LICENSE` を丸ごと入れ替えます。古いファイルが残らないよう、先に3つとも消してから写します。`mimalloc-static.vcxproj` と `VERSION.txt` は消しません。
 2. `ThirdParty/mimalloc/VERSION.txt` の版とコミットを書き換えます。
-3. 取得したリポジトリの `ide/vs2022/mimalloc-lib.vcxproj` と、`mimalloc-static.vcxproj` のソース一覧を比べます。
-   - x64 でコンパイルする `.c` が増えたり減ったりしていないか
-   - `ExcludedFromBuild` のファイルが変わっていないか
-   - 定義（`MI_OPT_FREE` など）が変わっていないか
-4. x64 Debug / Release をリビルドし、エラーが無いこと、警告が増えていないことを確かめます。特に次を見ます。
-   - C++20 にしても `os.c` などがコンパイルできるようになっていないか（できるなら `stdcpp20` に戻せます）
+3. 新しい版の README・公式サイトで、次の節が変わっていないか読みます。
+   - 「Using the Library」と using.html「C++」（`mimalloc-new-delete.h` の使い方）
+   - 「Overriding Standard Malloc」（とくに Windows の Static override・Dynamic override）
+   - group__build__options.html（`MI_DEBUG`・`MI_OVERRIDE`・`MI_OVERRIDE_CXX`・`MI_WIN_INIT` の既定値）
+4. 新しい版の `ide/vs2022/mimalloc-lib.vcxproj` と `CMakeLists.txt` の `mi_sources` を、`mimalloc-static.vcxproj` のソース一覧と比べます。
+   - コンパイルする `.c` が増えたり減ったりしていないか
+   - 単独でコンパイルしないファイル（今は `free.c`・`alloc-override.c`・`windows/prim.c`）が変わっていないか
+   - 定義（`MI_OPT_FREE` など）・`CMAKE_CXX_STANDARD` が変わっていないか
+5. x64 Debug / Release をリビルドし、エラーが無いこと、警告が増えていないことを確かめます。特に次を見ます。
+   - C++20 にしても `os.c` などがコンパイルできるようになっていないか（できるなら `stdcpp20` にしてもよい）
    - `mimalloc-new-delete.h` の `#if` の条件と、定義されている new/delete の種類が変わっていないか
    - `mimalloc-stats.h` の `mi_stats_t` が変わっていないか（`heapsys.cpp` は `mi_stats_init` と `mi_stats_get` を使っています）
-5. 8章の方法で動作を確かめます（起動ログの版、`MIMALLOC_SHOW_STATS`、aligned 版のテスト、`dumpbin /dependents`）。7章のプログラム例も一度ビルドして動かすと確実です。
+6. 8章の方法で動作を確かめます。7章のプログラム例も一度ビルドして動かすと確実です。
+
+**v3.7 系に上げる時の注意（【公式】v3.7.2 時点の README「Static override」、公式サイト using.html「C++」・group__build__options.html）:**
+- 静的な置き換え用のオブジェクト（`mimalloc.o` / `.obj`）が、C++ の `new` / `delete` も置き換えるようになりました。プログラムが自分で定義するなら、`-DMI_OVERRIDE_CXX=OFF`（C の定義では `MI_NO_OVERRIDE_CXX`）でビルドします。
+- 静的な置き換えをする時は、`mimalloc-new-delete.h` を include しません。
+- Marionette のように `MI_MALLOC_OVERRIDE` を定義しない静的ライブラリ（`/MD`）なら、`mimalloc-new-delete.h` を今までどおり使えるはずです（【判断】v3.7 では確かめていません）。
+
+---
+
+## 10. 以前の説明との食い違い（公式資料を読んで分かったこと）
+
+この文書の以前の版（とその時の説明）には、公式資料と合わない、または言い過ぎの記述がありました。この版で直しています。
+
+| 以前の説明 | 公式資料・ソースで分かったこと | 実装の変更 |
+|---|---|---|
+| 「CRT の `malloc` / `free` を置き換えるには、mimalloc を DLL にして `mimalloc-redirect.dll` を使う必要がある」 | `/MD` ならそのとおり（動的な置き換え）。ただし `/MT`（Release）なら、`mimalloc(-debug).obj` を静的にリンクして置き換えられる（`/MTd` は不可）（【公式】README「Static override」の Note、overrides.html） | **不要。** Marionette は `/MD` なので、CRT の `malloc` を置き換えない今の設計のまま |
+| 「mimalloc は確保した領域をコミット済みで返すので、予約してから少しずつコミットする使い方はできない」 | mimalloc 自身は、アリーナを予約して必要な分だけコミットする。アプリから専用のアリーナを予約する API（`mi_reserve_os_memory_ex`・`mi_heap_new_in_arena`）もある（【公式】group__arenas.html、README「Environment Options」）。できないのは「`mi_malloc` の1回の確保の中で、少しずつコミットする」ことで、以前の書き方は言い過ぎだった | **不要。** 塊方式で動いている。専用のアリーナを使う作り方は、今後の選択肢（6章） |
+| 「上流は C++20 だが、`[[likely]]` の問題で C++17 にした」 | 上流の VS プロジェクト（`mimalloc-lib.vcxproj`）は C++20 だが、上流の `CMakeLists.txt` は `CMAKE_CXX_STANDARD 17`（【ソース】5行目）。C++17 は公式の CMake ビルドと同じ | **不要** |
+| 「上流の Debug は `MI_DEBUG=3`。Marionette は既定の 2」 | 3 は上流の VS プロジェクトの設定。公式の既定（CMake）は、デバッグビルドで INTERNAL（2）（【公式】group__build__options.html の `MI_DEBUG`、【ソース】`CMakeLists.txt` 438〜441行目）。Marionette の 2 は公式の既定と同じ。vcpkg のポートは FULL（3） | **不要** |
+| 「Debug で統計が数 MiB 多く出るのは、デバッグ用のパディングのため（推測）」 | デバッグモードでは、すべてのオブジェクトの末尾にパディングが付く（【公式】README「Debug Mode」、group__build__options.html の `MI_PADDING`） | なし（説明だけ直した） |
+| 「`src/static.c` はすべてをまとめた単一翻訳単位で、1つだけコンパイルすればよい」 | そのとおり（【公式】README「Single Source」、build.html）。上流の `CMakeLists.txt` も、Release の静的ライブラリは `src/static.c` からビルドする（【ソース】1061行目） | なし |
+| （以前は触れていなかった）CMake は静的ライブラリのターゲットに `MI_STATIC_LIB` を定義する | 【ソース】`CMakeLists.txt` 1142行目。ただし v3.6.1 の `include/`・`src/` に `MI_STATIC_LIB` を参照する箇所はなかった | **不要**（揃えたい時は `mimalloc-static.vcxproj` に足してもよい） |
+| （以前は触れていなかった）CMake の既定は `MI_OVERRIDE=ON` で、静的ライブラリにも `MI_MALLOC_OVERRIDE` が付く | 【ソース】`CMakeLists.txt` 10行目・1331〜1336行目。ただし `/MD`（`_DLL`）では静的な置き換えのコードは無効（`alloc-override.c` 48行目）。上流の VS プロジェクトの `mimalloc-lib` は定義していない | **不要**（Marionette は VS プロジェクトと同じく定義しない） |
 
 ---
 
 ## 付録：vcpkg で入れる方法（代わりの手段）
+
+**根拠:** 【公式】公式サイト using.html「Vcpkg」に、vcpkg のマニフェスト（`vcpkg add port mimalloc`）で入れられること、`mimalloc[override]`・`mimalloc[secure]` のフィーチャーがあることが書かれています。ポートの中身は vcpkg のリポジトリ（`ports/mimalloc`）で確かめました。MSBuild での設定は【判断】で、実際に動かして確かめています（コミット 3510946）。
 
 Marionette では使っていませんが、vcpkg のマニフェストモードでも同じ構成（mimalloc を静的リンク、CRT は `/MD`）にできます。一度この方式に変えて（コミット 3510946）、動くことを確かめたうえで、静的ライブラリ方式に戻しました。
 
