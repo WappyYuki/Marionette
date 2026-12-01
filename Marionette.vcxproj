@@ -38,15 +38,6 @@
   <ImportGroup Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
-  <!-- mimalloc は vcpkg.json（マニフェストモード）で入れる。vcpkg integrate install 済みならその設定を、
-       未設定なら VS 同梱の vcpkg を使う。トリプレットは「ライブラリは静的・CRT は /MD」の x64-windows-static-md -->
-  <PropertyGroup Label="Vcpkg">
-    <VcpkgEnableManifest>true</VcpkgEnableManifest>
-    <VcpkgTriplet>x64-windows-static-md</VcpkgTriplet>
-    <_MarionetteVcpkgDir>$(VsInstallRoot)\VC\vcpkg\scripts\buildsystems\msbuild\</_MarionetteVcpkgDir>
-    <_MarionetteImportVcpkg Condition="'$(VcpkgPropsImported)' != 'true' And Exists('$(_MarionetteVcpkgDir)vcpkg.props')">true</_MarionetteImportVcpkg>
-  </PropertyGroup>
-  <Import Project="$(_MarionetteVcpkgDir)vcpkg.props" Condition="'$(_MarionetteImportVcpkg)' == 'true'" />
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
     <OutDir>$(MSBuildProjectDirectory)\bin\$(Platform)\$(Configuration)\</OutDir>
@@ -67,6 +58,8 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <!-- ソースも文字列リテラルも UTF-8。__cplusplus を正しい値にする（mimalloc-new-delete.h の aligned 版が有効になる） -->
       <AdditionalOptions>/utf-8 /Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
+      <!-- mimalloc のヘッダー。本体は ThirdParty/mimalloc/mimalloc-static.vcxproj の静的ライブラリをリンクする（heapsys.h 参照） -->
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\ThirdParty\mimalloc\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_CONSOLE;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
@@ -125,10 +118,12 @@
     <ClInclude Include="shapes.h" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="vcpkg.json" />
+    <!-- mimalloc の静的ライブラリ。先にビルドされ、mimalloc-static.lib が自動でリンクされる -->
+    <ProjectReference Include="ThirdParty\mimalloc\mimalloc-static.vcxproj">
+      <Project>{8E3F5A21-6C4D-4B7E-A1F2-3D9C0B5E7A14}</Project>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
-  <Import Project="$(_MarionetteVcpkgDir)vcpkg.targets" Condition="'$(_MarionetteImportVcpkg)' == 'true'" />
 </Project>
