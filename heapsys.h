@@ -6,7 +6,8 @@
  * このヘッダーには出さない。
  *
  * - Malloc / Calloc / Realloc / Free        : malloc 系の置き換え
- * - MallocAligned / ReallocAligned          : 境界を指定した確保（解放は Free でよい）
+ * - MallocAligned / ReallocAligned / CallocAligned : 境界を指定した確保（解放は Free でよい）
+ * - memsys のアリーナ・プール（memsys.h）も、このヒープから塊を確保して使う
  * - HeapAllocator<T>                        : STL コンテナ用のアロケータ
  * - グローバルな operator new / delete（配列版・nothrow 版・aligned 版）は
  *   heapsys.cpp で mimalloc に置き換えてあるので、new / delete もこのヒープを使う
@@ -31,6 +32,7 @@ namespace memsys {
     // align は2のべき乗。ここで確保したものも Free で解放する
     void *MallocAligned( std::size_t size, std::size_t align );
     void *ReallocAligned( void *p, std::size_t newSize, std::size_t align );
+    void *CallocAligned( std::size_t count, std::size_t size, std::size_t align ); // 0 で埋める
 
     // p の領域が実際に使える大きさ（要求した大きさ以上）
     std::size_t UsableSize( const void *p );
@@ -38,7 +40,7 @@ namespace memsys {
     // mimalloc の版（例: 30601 → 3.6.1）
     int HeapVersion();
 
-    // 汎用ヒープの情報（mimalloc の版・使用量）を標準出力に出す
+    // 汎用ヒープの情報（mimalloc の版・確保量。memsys のアリーナの塊も含む）を標準出力に出す
     void PrintHeapStats();
 
     //-------- STL コンテナ用のアロケータ（例: std::vector<int, memsys::HeapAllocator<int>>）

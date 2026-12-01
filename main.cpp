@@ -245,10 +245,10 @@ int main( int argc, char *argv[] )
 
 	//////// ユーザカスタマイズ：起動時にまとめて確保するメモリ
 	memsys::Config memConfig;
-	memConfig.reserveSize   = 1 * memsys::GiB;  // 予約するアドレス空間の総量
+	memConfig.reserveSize   = 1 * memsys::GiB;  // 3つのアリーナを合わせた上限
 	memConfig.frameSize     = 16 * memsys::MiB; // 毎フレーム空になる領域
 	memConfig.poolSize      = 64 * memsys::MiB; // プール（プレイヤー・風船など）の枠を切り出す領域
-	memConfig.initialCommit = 64 * memsys::MiB; // 常駐領域のうち起動時にコミットする量
+	memConfig.initialCommit = 64 * memsys::MiB; // 常駐領域のうち起動時に確保する量
 	memConfig.commitStep    = 1 * memsys::MiB;  // プールヒープ・常駐領域が足りない時に追加する単位
 	////////////////
 

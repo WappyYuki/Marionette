@@ -1,21 +1,24 @@
 /******************************************************************************
- * memsys.cpp: 起動時にまとめて確保するメモリ */
+ * memsys.cpp: 起動時にまとめて確保するメモリ（下回りは heapsys = mimalloc） */
 
 #include "memsys.h"
 #include "heapsys.h"
 
 #include <cstdio>
+#include <cstdint>
 #include <cstring>
 //#include <initializer_list>
 
-#include <Windows.h>
+#include <Windows.h> // GetSystemInfo（ページサイズ）
 
 namespace memsys {
 
     namespace {
-        char *regionBase = nullptr; // VirtualAlloc で予約した領域の先頭
-        std::size_t regionSize = 0;
-        std::size_t pageSize = 0;
+        std::size_t totalLimit = 0; // 3つのアリーナの上限の合計
+        bool initialized = false;
+
+        // 塊を揃える境界（キャッシュライン。Chunk の alignas と同じ）
+        constexpr std::size_t kChunkAlign = 64;
 
         Arena frameArena;
         Arena poolArena;
@@ -33,17 +36,40 @@ namespace memsys {
     }
 
     //------------------------------------------------------------------------ Arena
-    bool Arena::Init( const char *name, void *base, std::size_t reserveSize,
+    bool Arena::Init( const char *name, std::size_t reserveSize,
                       std::size_t initialCommit, std::size_t commitStep )
     {
+        Release();
         name_ = name;
-        base_ = static_cast<char *>( base );
         reserved_ = reserveSize;
+        commitStep_ = commitStep;
+        if( initialCommit > reserveSize ) initialCommit = reserveSize;
+        if( initialCommit > sizeof( Chunk ) && addChunk( nullptr, initialCommit - sizeof( Chunk ) ) == nullptr ) return false;
+        current_ = head_;
+        return true;
+    }
+
+    void Arena::Release()
+    {
+        freeChain( head_ );
+        head_ = nullptr;
+        current_ = nullptr;
         committed_ = 0;
         used_ = 0;
         peak_ = 0;
-        commitStep_ = commitStep;
-        return commitUpTo( initialCommit < reserveSize ? initialCommit : reserveSize );
+        chunkCount_ = 0;
+    }
+
+    char *Arena::fitIn( Chunk *chunk, std::size_t used, std::size_t size, std::size_t align )
+    {
+        // used がこの塊より前なら（ResetTo で前の塊に戻った後など）、塊の先頭から使う
+        const std::size_t offset = used > chunk->start ? used - chunk->start : 0;
+        if( offset > chunk->size ) return nullptr;
+        const std::uintptr_t begin = reinterpret_cast<std::uintptr_t>( chunk->Data() );
+        const std::uintptr_t addr = alignUp( begin + offset, align );
+        const std::uintptr_t limit = begin + chunk->size;
+        if( addr > limit || size > limit - addr ) return nullptr;
+        return reinterpret_cast<char *>( addr );
     }
 
     void *Arena::Allocate( std::size_t size, std::size_t align )
@@ -52,44 +78,107 @@ namespace memsys {
             std::fprintf( stderr, "memsys: %s: alignment %zu is not a power of two\n", name_, align );
             return nullptr;
         }
-        // base_ はページ境界にあるので、先頭からのずれを揃えればアドレスも揃う
-        const std::size_t offset = alignUp( used_, align );
-        if( offset > reserved_ || size > reserved_ - offset ){
-            std::fprintf( stderr, "memsys: %s: out of memory (request %zu bytes, used %zu / %zu)\n",
-                          name_, size, used_, reserved_ );
-            return nullptr;
-        }
-        const std::size_t end = offset + size;
-        if( end > committed_ && !commitUpTo( end ) ) return nullptr;
 
-        used_ = end;
+        // 今の塊 → 次の（使い回す）塊 → 新しい塊 の順に試す
+        Chunk *chunk = current_ != nullptr ? current_ : head_;
+        char *p = chunk != nullptr ? fitIn( chunk, used_, size, align ) : nullptr;
+        if( p == nullptr ){
+            Chunk *next = chunk != nullptr ? chunk->next : nullptr;
+            if( next != nullptr && ( p = fitIn( next, next->start, size, align ) ) != nullptr ){
+                chunk = next;
+            }else{
+                // 次の塊にも収まらなければ、それ以降の塊は捨てて、収まる大きさの塊を足す
+                const std::size_t extra = align > alignof( Chunk ) ? align : 0;
+                if( size > static_cast<std::size_t>( -1 ) - extra ){
+                    std::fprintf( stderr, "memsys: %s: out of memory (request %zu bytes)\n", name_, size );
+                    return nullptr;
+                }
+                chunk = addChunk( chunk, size + extra );
+                if( chunk == nullptr ) return nullptr;
+                p = fitIn( chunk, chunk->start, size, align );
+                if( p == nullptr ) return nullptr; // addChunk が size + extra を保証するので来ない
+            }
+        }
+
+        current_ = chunk;
+        used_ = chunk->start + static_cast<std::size_t>( p - chunk->Data() ) + size;
         if( used_ > peak_ ) peak_ = used_;
-        return base_ + offset;
+        return p;
     }
 
     void Arena::ResetTo( std::size_t mark )
     {
         if( mark > used_ ) return;
+
+        // mark を含む塊（mark 以前から始まる最後の塊）を今の塊にする
+        Chunk *target = head_;
+        for( Chunk *c = head_; c != nullptr && c->start <= mark; c = c->next ) target = c;
+
     #ifdef _DEBUG
         // 捨てた領域を読むとすぐ分かるよう、目立つ値で埋める
-        std::memset( base_ + mark, 0xDD, used_ - mark );
+        for( Chunk *c = target; c != nullptr && c->start < used_; c = c->next ){
+            const std::size_t from = mark > c->start ? mark - c->start : 0;
+            const std::size_t to = used_ - c->start < c->size ? used_ - c->start : c->size;
+            if( from < to ) std::memset( c->Data() + from, 0xDD, to - from );
+        }
     #endif
+        current_ = target;
         used_ = mark;
     }
 
-    bool Arena::commitUpTo( std::size_t bytes )
+    Arena::Chunk *Arena::addChunk( Chunk *after, std::size_t minSize )
     {
-        if( bytes <= committed_ ) return true;
-
-        std::size_t target = alignUp( bytes, commitStep_ );
-        if( target > reserved_ ) target = reserved_;
-        if( VirtualAlloc( base_ + committed_, target - committed_, MEM_COMMIT, PAGE_READWRITE ) == nullptr ){
-            std::fprintf( stderr, "memsys: %s: commit %zu bytes failed (error %lu)\n",
-                          name_, target - committed_, GetLastError() );
-            return false;
+        // after より後ろの塊（使い回し待ち）には収まらなかったので返す
+        Chunk *rest = after != nullptr ? after->next : head_;
+        for( Chunk *c = rest; c != nullptr; c = c->next ){
+            committed_ -= sizeof( Chunk ) + c->size;
+            --chunkCount_;
         }
-        committed_ = target;
-        return true;
+        freeChain( rest );
+        if( after != nullptr ) after->next = nullptr; else head_ = nullptr;
+
+        // 塊の大きさ（管理情報込み）。通しの位置で上限を超えないようにし、上限の近くでは残り全部を1塊にする
+        const std::size_t blockStart = after != nullptr ? after->start + after->size : 0;
+        const std::size_t room = blockStart <= reserved_ ? ( reserved_ - blockStart ) & ~( kChunkAlign - 1 ) : 0;
+        const std::size_t need = minSize + sizeof( Chunk );
+        std::size_t total = alignUp( need > commitStep_ ? need : commitStep_, kChunkAlign );
+        if( need < minSize || total < need || total > room ) total = room;
+        if( need < minSize || total < need ){
+            std::fprintf( stderr, "memsys: %s: out of memory (request %zu bytes, used %zu / %zu)\n",
+                          name_, minSize, used_, reserved_ );
+            return nullptr;
+        }
+
+        // 確保したての中身は 0 にする（VirtualAlloc でコミットした時と同じ）
+        void *mem = CallocAligned( 1, total, kChunkAlign );
+        if( mem == nullptr ){
+            std::fprintf( stderr, "memsys: %s: mimalloc failed to allocate %zu bytes\n", name_, total );
+            return nullptr;
+        }
+        // mimalloc が切り上げて渡した分も（上限まで）使う。切り上げ分は 0 とは限らないので埋める
+        std::size_t usable = UsableSize( mem ) & ~( kChunkAlign - 1 );
+        if( usable > room ) usable = room;
+        if( usable > total ){
+            std::memset( static_cast<char *>( mem ) + total, 0, usable - total );
+            total = usable;
+        }
+        Chunk *chunk = static_cast<Chunk *>( mem );
+        chunk->next = nullptr;
+        chunk->size = total - sizeof( Chunk );
+        chunk->start = blockStart + sizeof( Chunk );
+        if( after != nullptr ) after->next = chunk; else head_ = chunk;
+        committed_ += total;
+        ++chunkCount_;
+        return chunk;
+    }
+
+    void Arena::freeChain( Chunk *chunk )
+    {
+        while( chunk != nullptr ){
+            Chunk *next = chunk->next;
+            Free( chunk );
+            chunk = next;
+        }
     }
 
     //------------------------------------------------------------------------- Pool
@@ -164,50 +253,42 @@ namespace memsys {
     //-------------------------------------------------------------------- 全体の管理
     bool Init( const Config &config )
     {
-        if( regionBase != nullptr ) return true;
+        if( initialized ) return true;
 
         SYSTEM_INFO info = {};
         GetSystemInfo( &info );
-        pageSize = info.dwPageSize;
+        const std::size_t pageSize = info.dwPageSize;
 
         const std::size_t frameSize = alignUp( config.frameSize, pageSize );
         const std::size_t poolSize = alignUp( config.poolSize, pageSize );
         const std::size_t commitStep = alignUp( config.commitStep > 0 ? config.commitStep : pageSize, pageSize );
-        regionSize = alignUp( config.reserveSize, info.dwAllocationGranularity );
-        if( frameSize >= regionSize || poolSize >= regionSize - frameSize ){
+        totalLimit = alignUp( config.reserveSize, info.dwAllocationGranularity );
+        if( frameSize >= totalLimit || poolSize >= totalLimit - frameSize ){
             std::fprintf( stderr, "memsys: frameSize (%zu) + poolSize (%zu) must be smaller than reserveSize (%zu)\n",
-                          frameSize, poolSize, regionSize );
-            return false;
-        }
-
-        regionBase = static_cast<char *>( VirtualAlloc( nullptr, regionSize, MEM_RESERVE, PAGE_NOACCESS ) );
-        if( regionBase == nullptr ){
-            std::fprintf( stderr, "memsys: reserve %zu bytes failed (error %lu)\n", regionSize, GetLastError() );
+                          frameSize, poolSize, totalLimit );
             return false;
         }
 
         const bool ok =
-            frameArena.Init( "frame", regionBase, frameSize, frameSize, commitStep ) &&
-            poolArena.Init( "pool", regionBase + frameSize, poolSize, 0, commitStep ) &&
-            persistentArena.Init( "persistent", regionBase + frameSize + poolSize,
-                                  regionSize - frameSize - poolSize,
+            frameArena.Init( "frame", frameSize, frameSize, commitStep ) &&
+            poolArena.Init( "pool", poolSize, 0, commitStep ) &&
+            persistentArena.Init( "persistent", totalLimit - frameSize - poolSize,
                                   alignUp( config.initialCommit, pageSize ), commitStep );
         if( !ok ){
             Shutdown();
             return false;
         }
+        initialized = true;
         return true;
     }
 
     void Shutdown()
     {
-        if( regionBase == nullptr ) return;
-        VirtualFree( regionBase, 0, MEM_RELEASE );
-        regionBase = nullptr;
-        regionSize = 0;
-        frameArena = Arena();
-        poolArena = Arena();
-        persistentArena = Arena();
+        frameArena.Release();
+        poolArena.Release();
+        persistentArena.Release();
+        totalLimit = 0;
+        initialized = false;
     }
 
     Arena &Persistent() { return persistentArena; }
@@ -221,11 +302,13 @@ namespace memsys {
 
     void PrintStats()
     {
-        std::printf( "memsys: reserved %zu MiB at %p\n", regionSize / MiB, static_cast<void *>( regionBase ) );
+        std::size_t fromHeap = 0;
+        for( const Arena *arena : { &frameArena, &poolArena, &persistentArena } ) fromHeap += arena->Committed();
+        std::printf( "memsys: limit %zu MiB, allocated from mimalloc %zu KiB\n", totalLimit / MiB, fromHeap / KiB );
         for( const Arena *arena : { &frameArena, &poolArena, &persistentArena } ){
-            std::printf( "memsys:   %-10s used %zu KiB (peak %zu KiB) / committed %zu KiB / reserved %zu KiB\n",
+            std::printf( "memsys:   %-10s used %zu KiB (peak %zu KiB) / from mimalloc %zu KiB in %zu chunks / limit %zu KiB\n",
                          arena->Name(), arena->Used() / KiB, arena->Peak() / KiB,
-                         arena->Committed() / KiB, arena->Reserved() / KiB );
+                         arena->Committed() / KiB, arena->ChunkCount(), arena->Reserved() / KiB );
         }
         PrintHeapStats();
     }

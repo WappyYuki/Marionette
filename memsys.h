@@ -1,11 +1,16 @@
 /******************************************************************************
  * memsys.h: 起動時にまとめて確保するメモリ
  *
- * 起動時に大きなアドレス空間を1回だけ予約し（VirtualAlloc の MEM_RESERVE）、
- * 実際に使う分だけコミットして、そこから先頭詰めで切り出す。
+ * 下回りは汎用ヒープ（heapsys = mimalloc）。各アリーナは mimalloc から
+ * 塊（チャンク）を確保し、そこから先頭詰めで切り出す。足りなくなった時だけ
+ * 次の塊を足すので、上限（reserveSize）まで使った分だけ確保される。
  *
- *   [ フレーム領域 | プールヒープ | 常駐領域 ............................ ]
- *     frameSize      poolSize       残り全部（どれも使った分だけ順にコミット）
+ *   フレーム領域 : frameSize   … 起動時に1塊で確保する
+ *   プールヒープ : poolSize    … 上限。使った分だけ commitStep 単位で塊を足す
+ *   常駐領域     : 残り全部    … 上限。initialCommit を起動時に確保し、以降は同じく塊を足す
+ *
+ * 塊どうしはアドレスが連続しない。1回の Allocate で返す領域は必ず1つの塊に収まる。
+ * Mark/ResetTo で戻しても塊は解放せず、次の確保で使い回す（Shutdown で全て返す）。
  *
  * - Frame()     : 1フレームだけ使う一時データ用。BeginFrame() で毎フレーム空になる
  * - PoolHeap()  : Pool / ObjectPool<T> の枠を切り出す専用の領域
@@ -33,24 +38,35 @@ namespace memsys {
 
     //-------- 起動時に決めるサイズ（ページサイズ単位に切り上げて使う）
     struct Config {
-        std::size_t reserveSize   = 1 * GiB;  // 予約するアドレス空間の総量（フレーム領域を含む）
-        std::size_t frameSize     = 16 * MiB; // フレーム領域。起動時に全てコミットする
-        std::size_t poolSize      = 64 * MiB; // プールヒープの大きさ（使った分だけコミットする）
-        std::size_t initialCommit = 64 * MiB; // 常駐領域のうち起動時にコミットしておく量
-        std::size_t commitStep    = 1 * MiB;  // プールヒープ・常駐領域が足りない時に追加でコミットする単位
+        std::size_t reserveSize   = 1 * GiB;  // 3つのアリーナを合わせた上限（フレーム領域を含む）
+        std::size_t frameSize     = 16 * MiB; // フレーム領域。起動時に1塊で確保する
+        std::size_t poolSize      = 64 * MiB; // プールヒープの上限（使った分だけ塊を足す）
+        std::size_t initialCommit = 64 * MiB; // 常駐領域のうち起動時に確保しておく量
+        std::size_t commitStep    = 1 * MiB;  // プールヒープ・常駐領域が足りない時に足す塊の大きさ
     };
 
     //-------- 予約済みの領域から先頭詰めで確保し、足りなくなった分だけコミットするアリーナ
     class Arena {
     public:
-        // base から reserveSize バイトの予約済み領域を使う。initialCommit までを今コミットする
-        bool Init( const char *name, void *base, std::size_t reserveSize,
+        Arena() = default;
+        ~Arena() { Release(); }
+        Arena( const Arena & ) = delete;
+        Arena &operator=( const Arena & ) = delete;
+
+        // reserveSize バイトを上限に mimalloc から塊を確保して使う。initialCommit バイトの塊を今確保する。
+        // 足りない時は commitStep バイト（要求がそれより大きければその分）の塊を足す。
+        // 塊の大きさには先頭の管理情報（64 バイト）も含む
+        bool Init( const char *name, std::size_t reserveSize,
                    std::size_t initialCommit, std::size_t commitStep );
 
-        // 確保できない時（予約量を超える・コミット失敗）は nullptr を返す。align は2のべき乗
+        // 塊を全て mimalloc に返し、空の状態に戻す
+        void Release();
+
+        // 確保できない時（上限を超える・mimalloc の確保失敗）は nullptr を返す。align は2のべき乗
         void *Allocate( std::size_t size, std::size_t align = alignof( std::max_align_t ) );
 
-        // Mark() で覚えた位置まで戻し、それ以降の確保をまとめて捨てる
+        // Mark() で覚えた位置まで戻し、それ以降の確保をまとめて捨てる。
+        // 位置は塊を並べた通しの位置（塊の後ろの使い残しも含む）
         std::size_t Mark() const { return used_; }
         void ResetTo( std::size_t mark );
         void Reset() { ResetTo( 0 ); }
@@ -58,19 +74,34 @@ namespace memsys {
         const char *Name() const { return name_; }
         std::size_t Used() const { return used_; }
         std::size_t Peak() const { return peak_; }
-        std::size_t Committed() const { return committed_; }
-        std::size_t Reserved() const { return reserved_; }
+        std::size_t Committed() const { return committed_; } // mimalloc から確保した塊の合計（管理情報を含む）
+        std::size_t Reserved() const { return reserved_; }   // 上限
+        std::size_t ChunkCount() const { return chunkCount_; }
 
     private:
-        bool commitUpTo( std::size_t bytes );
+        // 塊の先頭に置く管理情報。使える領域はこの直後から size バイト。
+        // 通しの位置は管理情報も含めて数える（塊の先頭 = start - sizeof( Chunk )）
+        struct alignas( 64 ) Chunk {
+            Chunk *next;
+            std::size_t size;  // 使える大きさ
+            std::size_t start; // 使える領域の先頭の通しの位置
+            char *Data() { return reinterpret_cast<char *>( this + 1 ); }
+        };
+
+        // chunk の中で、通しの位置 used から size バイト・align 境界の領域を取れれば返す
+        static char *fitIn( Chunk *chunk, std::size_t used, std::size_t size, std::size_t align );
+        Chunk *addChunk( Chunk *after, std::size_t minSize );
+        static void freeChain( Chunk *chunk );
 
         const char *name_ = "";
-        char *base_ = nullptr;
+        Chunk *head_ = nullptr;
+        Chunk *current_ = nullptr; // used_ を含む塊
         std::size_t reserved_ = 0;
         std::size_t committed_ = 0;
         std::size_t used_ = 0;
         std::size_t peak_ = 0;
         std::size_t commitStep_ = 0;
+        std::size_t chunkCount_ = 0;
     };
 
     //-------- スコープを抜けると、作った時点の位置までアリーナを戻す
@@ -85,7 +116,7 @@ namespace memsys {
         std::size_t mark_;
     };
 
-    //-------- 全体の初期化・終了
+    //-------- 全体の初期化・終了（heapsys = mimalloc の上に3つのアリーナを作る）
     bool Init( const Config &config );
     void Shutdown();
 
