@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  mimalloc の DLL（mimalloc.dll と、インポートライブラリ mimalloc.dll.lib）をビルドするプロジェクト。
+  上流の ide/vs2022/mimalloc-override-dll.vcxproj（v3.6.1）と同じソース群・定義
+  （MI_SHARED_LIB・MI_SHARED_LIB_EXPORT・MI_MALLOC_OVERRIDE、mimalloc-redirect.lib をリンク）で、
+  構成は Marionette に合わせて x64 Debug / Release、CRT は /MDd・/MD にする。
+  動的オーバーライド（CRT の malloc / free も mimalloc に置き換える）の使い方は docs/mimalloc.md を参照。
+-->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>18.0</VCProjectVersion>
+    <ProjectGuid>{2D7B9C64-5E13-4A8F-B0C2-71E4F6A3D985}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>mimalloc-dll</RootNamespace>
+    <ProjectName>mimalloc-dll</ProjectName>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <UseDebugLibraries>true</UseDebugLibraries>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <UseDebugLibraries>false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <!-- DLL は Marionette.exe と同じフォルダーに出す（実行時に exe の隣に必要なため）。
+         上流と同じく、Debug / Release とも名前は mimalloc.dll、インポートライブラリは mimalloc.dll.lib -->
+    <OutDir>$(MSBuildThisFileDirectory)..\..\bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(MSBuildThisFileDirectory)..\..\obj\$(Platform)\$(Configuration)\mimalloc-dll\</IntDir>
+    <TargetName>mimalloc</TargetName>
+    <TargetExt>.dll</TargetExt>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <!-- 上流と同じく C++ としてコンパイルする。v145 では decl.h の mi_likely（[[likely]]）が
+           src/prim/os.c の三項演算子の中で C2059 になるため C++17 にする（上流の CMake も C++17） -->
+      <CompileAs>CompileAsCpp</CompileAs>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <AdditionalOptions>/Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
+      <ConformanceMode>Default</ConformanceMode>
+      <WarningLevel>Level3</WarningLevel>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <!-- 上流の mimalloc-override-dll と同じ。MI_MALLOC_OVERRIDE で CRT の malloc 系を置き換える入口を作る -->
+      <PreprocessorDefinitions>MI_OPT_FREE=1;MI_SHARED_LIB;MI_SHARED_LIB_EXPORT;MI_MALLOC_OVERRIDE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <!-- CRT の malloc を mimalloc に向け直す mimalloc-redirect.dll のインポートライブラリ（上流の bin/ から同梱） -->
+      <AdditionalDependencies>$(MSBuildThisFileDirectory)bin\mimalloc-redirect.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <ImportLibrary>$(OutDir)$(TargetName).dll.lib</ImportLibrary>
+      <ProgramDatabaseFile>$(OutDir)$(TargetName).dll.pdb</ProgramDatabaseFile>
+    </Link>
+    <PostBuildEvent>
+      <!-- mimalloc-redirect.dll は実行時に mimalloc.dll と同じフォルダーに必要 -->
+      <Command>COPY /Y "$(MSBuildThisFileDirectory)bin\mimalloc-redirect.dll" "$(OutDir)"</Command>
+      <Message>mimalloc-redirect.dll を出力先にコピーする</Message>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <!-- MI_DEBUG は指定しない（_DEBUG なので mimalloc の既定の 2） -->
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <BufferSecurityCheck>false</BufferSecurityCheck>
+      <WholeProgramOptimization>false</WholeProgramOptimization>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+    </Link>
+  </ItemDefinitionGroup>
+  <!-- ソースの一覧は上流の mimalloc-override-dll.vcxproj と同じ（mimalloc-static.vcxproj とも同じ）。
+       free.c・prim/windows/prim.c・alloc-override.c は他のファイルから #include されるので単独ではコンパイルしない -->
+  <ItemGroup>
+    <ClCompile Include="src\alloc\alloc-aligned.c" />
+    <ClCompile Include="src\alloc\alloc-posix.c" />
+    <ClCompile Include="src\alloc\alloc.c" />
+    <ClCompile Include="src\alloc\alloc-generic.c" />
+    <ClCompile Include="src\alloc\page-queue.c" />
+    <ClCompile Include="src\alloc\page.c" />
+    <ClCompile Include="src\arena\arena.c" />
+    <ClCompile Include="src\arena\arena-alloc.c" />
+    <ClCompile Include="src\arena\arena-page.c" />
+    <ClCompile Include="src\arena\bitmap.c" />
+    <ClCompile Include="src\arena\bitmap-chunk.c" />
+    <ClCompile Include="src\heap\heap.c" />
+    <ClCompile Include="src\heap\page-map.c" />
+    <ClCompile Include="src\heap\process.c" />
+    <ClCompile Include="src\heap\subproc.c" />
+    <ClCompile Include="src\heap\theap.c" />
+    <ClCompile Include="src\prim\os.c" />
+    <ClCompile Include="src\prim\prim.c" />
+    <ClCompile Include="src\prim\prim-tls.c" />
+    <ClCompile Include="src\profile\pprof.c" />
+    <ClCompile Include="src\profile\sample-guarded.c" />
+    <ClCompile Include="src\profile\sample-profile.c" />
+    <ClCompile Include="src\util\libc.c" />
+    <ClCompile Include="src\util\options.c" />
+    <ClCompile Include="src\util\random.c" />
+    <ClCompile Include="src\util\stats.c" />
+    <ClCompile Include="src\util\threadlocal.c" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\alloc\free.c">
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="src\alloc\alloc-override.c">
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="src\prim\windows\prim.c">
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="include\mimalloc.h" />
+    <ClInclude Include="include\mimalloc-new-delete.h" />
+    <ClInclude Include="include\mimalloc-override.h" />
+    <ClInclude Include="include\mimalloc-stats.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

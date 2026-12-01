@@ -2,7 +2,7 @@
  * heapsys.h: 汎用ヒープ（mimalloc）
  *
  * 大きさや寿命がばらばらで、memsys のアリーナ・プールに乗らない確保に使う。
- * 中身は mimalloc（ThirdParty/mimalloc を静的リンク）で、mimalloc の名前は
+ * 中身は mimalloc（ThirdParty/mimalloc の mimalloc.dll を動的リンク）で、mimalloc の名前は
  * このヘッダーには出さない。
  *
  * - Malloc / Calloc / Realloc / Free        : malloc 系の置き換え
@@ -12,8 +12,9 @@
  * - グローバルな operator new / delete（配列版・nothrow 版・aligned 版）は
  *   heapsys.cpp で mimalloc に置き換えてあるので、new / delete もこのヒープを使う
  *
- * CRT の malloc / free そのものは置き換えない（Windows で置き換えるには
- * mimalloc-redirect.dll が要るため）。C 形式の確保はここの関数を使うこと。 */
+ * mimalloc.dll は mimalloc-redirect.dll と組んで、CRT の malloc / free も mimalloc に
+ * 置き換える（動的オーバーライド。docs/mimalloc.md 参照）。それでも C 形式の確保は
+ * ここの関数を使うこと（静的ライブラリ方式に戻した時も同じコードで動くように）。 */
 #ifndef __HEAPSYS_H__
 #define __HEAPSYS_H__
 

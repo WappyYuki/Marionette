@@ -58,14 +58,18 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <!-- ソースも文字列リテラルも UTF-8。__cplusplus を正しい値にする（mimalloc-new-delete.h の aligned 版が有効になる） -->
       <AdditionalOptions>/utf-8 /Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
-      <!-- mimalloc のヘッダー。本体は ThirdParty/mimalloc/mimalloc-static.vcxproj の静的ライブラリをリンクする（heapsys.h 参照） -->
+      <!-- mimalloc のヘッダー。本体は ThirdParty/mimalloc/mimalloc-dll.vcxproj の DLL をリンクする（heapsys.h 参照） -->
       <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\ThirdParty\mimalloc\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_CONSOLE;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>opengl32.lib;glu32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <!-- mimalloc.dll.lib をいちばん先に渡し、mimalloc.dll を exe のインポートの先頭にする。
+           後ろにすると opengl32.dll などが先に ucrtbase.dll を読み込み、mimalloc-redirect が
+           「initialized after ucrtbase.dll」となって CRT の malloc を置き換えられない
+           （公式 README「Dynamic Override on Windows」の 4.）。.lib は mimalloc-dll の出力先にできる -->
+      <AdditionalDependencies>$(MSBuildProjectDirectory)\bin\$(Platform)\$(Configuration)\mimalloc.dll.lib;opengl32.lib;glu32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
@@ -118,9 +122,12 @@
     <ClInclude Include="shapes.h" />
   </ItemGroup>
   <ItemGroup>
-    <!-- mimalloc の静的ライブラリ。先にビルドされ、mimalloc-static.lib が自動でリンクされる -->
-    <ProjectReference Include="ThirdParty\mimalloc\mimalloc-static.vcxproj">
-      <Project>{8E3F5A21-6C4D-4B7E-A1F2-3D9C0B5E7A14}</Project>
+    <!-- mimalloc の DLL。ビルドの順番を決めるためだけに参照する（Marionette より先にビルドされる）。
+         インポートライブラリは自動リンクせず（LinkLibraryDependencies=false）、上の AdditionalDependencies の
+         先頭で渡す。mimalloc.dll と mimalloc-redirect.dll は exe と同じフォルダー（bin/x64/構成名）に出る -->
+    <ProjectReference Include="ThirdParty\mimalloc\mimalloc-dll.vcxproj">
+      <Project>{2D7B9C64-5E13-4A8F-B0C2-71E4F6A3D985}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

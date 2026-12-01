@@ -73,3 +73,8 @@ bin/
 obj/
 *.user
 
+
+# mimalloc-redirect（上流 v3.6.1 の bin/ から同梱。動的オーバーライドに必要）
+!ThirdParty/mimalloc/bin/
+!ThirdParty/mimalloc/bin/*.dll
+!ThirdParty/mimalloc/bin/*.lib

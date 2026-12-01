@@ -10,7 +10,12 @@
 
 // グローバルな operator new / delete を全て mimalloc に置き換える。
 // 定義が重複しないよう、このファイル（1つの翻訳単位）だけで include する。
+// （DLL で CRT の malloc を置き換える動的オーバーライドの時も、公式はこの include を推奨している）
 #include <mimalloc-new-delete.h>
+
+// mimalloc.dll を実行時に確実に読み込ませる（公式 README「Dynamic Override on Windows」の 2.）。
+// mi_version を参照すると、リンカーが mimalloc.dll を exe のインポートに入れる
+#pragma comment( linker, "/include:mi_version" )
 
 namespace memsys {
 
@@ -46,7 +51,8 @@ namespace memsys {
                          static_cast<long long>( stats.allocated.current / 1024 ),
                          static_cast<long long>( stats.allocated.peak / 1024 ) );
         }
-        std::printf( ", process commit %zu KiB (peak %zu KiB)\n", currentCommit / 1024, peakCommit / 1024 );
+        std::printf( ", process commit %zu KiB (peak %zu KiB), malloc redirected: %s\n",
+                     currentCommit / 1024, peakCommit / 1024, mi_is_redirected() ? "yes" : "no" );
     }
 
 }
