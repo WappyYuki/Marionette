@@ -2,7 +2,7 @@
  * heapsys.h: 汎用ヒープ（mimalloc）
  *
  * 大きさや寿命がばらばらで、memsys のアリーナ・プールに乗らない確保に使う。
- * 中身は mimalloc（ThirdParty/mimalloc を静的リンク）で、mimalloc の名前は
+ * 中身は mimalloc（vcpkg.json で入れ、静的ライブラリとしてリンク）で、mimalloc の名前は
  * このヘッダーには出さない。
  *
  * - Malloc / Calloc / Realloc / Free        : malloc 系の置き換え
