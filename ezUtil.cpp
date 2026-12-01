@@ -12,6 +12,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "ezUtil.h"
+#include "heapsys.h"
 #include "font.h"
 
 #define EZ_DEGREE (180.0/3.1415926)
@@ -223,7 +224,7 @@ GLuint ezTex_loadTexture( const char *file, int width, int height, int depth )
 {
     GLuint tex;                         //テクスチャハンドル
     GLubyte *texture;                   //テクスチャ用画像データの配列
-    texture = (GLubyte *)malloc( width * height * depth );
+    texture = (GLubyte *)memsys::Malloc( width * height * depth );
     FILE *fptex;                        //テクスチャファイル用ファイルポインタ
     fptex = fopen( file, "rb" );        //バイナリ読み込みモードでオープン
     if( fptex == NULL ){                //ファイルが読めなかったらエラー
@@ -253,6 +254,7 @@ GLuint ezTex_loadTexture( const char *file, int width, int height, int depth )
       default:
         break;
     }
+    memsys::Free( texture ); // glTexImage2D が中身を写したので、もう要らない
     //■■■■各種テクスチャモード設定
     //■テクスチャフィルター
     glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );

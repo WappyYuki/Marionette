@@ -2,6 +2,7 @@
  * memsys.cpp: 起動時にまとめて確保するメモリ */
 
 #include "memsys.h"
+#include "heapsys.h"
 
 #include <cstdio>
 #include <cstring>
@@ -226,6 +227,7 @@ namespace memsys {
                          arena->Name(), arena->Used() / KiB, arena->Peak() / KiB,
                          arena->Committed() / KiB, arena->Reserved() / KiB );
         }
+        PrintHeapStats();
     }
 
 }

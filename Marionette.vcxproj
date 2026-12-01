@@ -58,6 +58,8 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <!-- ソースも文字列リテラルも UTF-8 -->
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <!-- mimalloc（ThirdParty/mimalloc を静的リンク。heapsys.h 参照） -->
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\ThirdParty\mimalloc\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_CONSOLE;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
@@ -91,6 +93,7 @@
     <ClCompile Include="draw.cpp" />
     <ClCompile Include="ezUtil.cpp" />
     <ClCompile Include="ingameplay.cpp" />
+    <ClCompile Include="heapsys.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="memsys.cpp" />
     <ClCompile Include="player.cpp" />
@@ -98,6 +101,15 @@
     <ClCompile Include="keybdmouse.cpp" />
     <ClCompile Include="projview.cpp" />
     <ClCompile Include="shapes.cpp" />
+    <!-- mimalloc 本体。上流の VS プロジェクトに合わせて C++ としてコンパイルする。
+         C++20 だと mi_likely の [[likely]] が三項演算子の中で構文エラーになるため C++17 にする -->
+    <ClCompile Include="ThirdParty\mimalloc\src\static.c">
+      <CompileAs>CompileAsCpp</CompileAs>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <SDLCheck>false</SDLCheck>
+      <ConformanceMode>false</ConformanceMode>
+      <ObjectFileName>$(IntDir)mimalloc\</ObjectFileName>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="actor.h" />
@@ -108,6 +120,7 @@
     <ClInclude Include="ezUtil.h" />
     <ClInclude Include="font.h" />
     <ClInclude Include="glheaders.h" />
+    <ClInclude Include="heapsys.h" />
     <ClInclude Include="inputsys.h" />
     <ClInclude Include="memsys.h" />
     <ClInclude Include="player.h" />
