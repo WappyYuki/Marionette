@@ -1,5 +1,7 @@
 mimalloc v3.6.1 (https://github.com/microsoft/mimalloc, commit 56dc5eb80145f9a3ba7ca23d47c6a248b9d8586c)
 
 上流のリポジトリから include/・src/・LICENSE だけをそのまま写したもの（手を加えていない）。
-src/static.c を Marionette.vcxproj で C++17 としてコンパイルし、静的リンクする。
-使い方は ../../heapsys.h を参照。版を上げる時は同じ3つを入れ替え、このファイルの版とコミットを書き換える。
+mimalloc-static.vcxproj（このフォルダー）が src/ のソース群から静的ライブラリ mimalloc-static.lib を作り、
+Marionette.vcxproj が ProjectReference でリンクする。ソースの一覧は上流の ide/vs2022/mimalloc-lib.vcxproj と同じ。
+使い方は ../../heapsys.h、導入と更新の手順は ../../docs/mimalloc.md を参照。
+版を上げる時は include/・src/・LICENSE を入れ替え、このファイルの版とコミットを書き換える。
