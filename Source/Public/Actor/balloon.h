@@ -7,8 +7,8 @@
 #ifndef __BALLOON_H__
 #define __BALLOON_H__
 
-#include "actor.h"
-#include "memsys.h"
+#include "Actor/actor.h"
+#include "Memory/memsys.h"
 
 //-------- 風船1個
 class Balloon : public Actor {

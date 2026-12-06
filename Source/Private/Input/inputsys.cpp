@@ -1,7 +1,7 @@
 /******************************************************************************
  * inputsys.cpp: GameInput によるキーボード・マウス入力 */
 
-#include "inputsys.h"
+#include "Input/inputsys.h"
 
 #include <array>
 #include <cstdio>

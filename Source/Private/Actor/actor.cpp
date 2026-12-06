@@ -1,9 +1,9 @@
 /******************************************************************************
  * actor.cpp: 描画物の基底クラス */
 
-#include "actor.h"
+#include "Actor/actor.h"
 
-#include "glheaders.h"
+#include "Render/glheaders.h"
 
 void Actor::Draw() const
 {

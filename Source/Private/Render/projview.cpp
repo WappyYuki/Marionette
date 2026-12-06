@@ -1,9 +1,9 @@
 #include <stdlib.h>
 #include <stdio.h>
-#include "glheaders.h"
+#include "Render/glheaders.h"
 
-#include "common.h"
-#include "ingameplay.h"
+#include "App/common.h"
+#include "GamePlay/ingameplay.h"
 
 extern SimDataT simdata;
 extern WindowDataT window;

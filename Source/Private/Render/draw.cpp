@@ -1,12 +1,12 @@
 #include <stdlib.h>
 #include <stdio.h>
-#include "glheaders.h"
-#include "shapes.h"
+#include "Render/glheaders.h"
+#include "Render/shapes.h"
 
-#include "ezUtil.h"
+#include "Render/ezUtil.h"
 
-#include "common.h"
-#include "ingameplay.h"
+#include "App/common.h"
+#include "GamePlay/ingameplay.h"
 
 extern WindowDataT window;
 extern SimDataT simdata;

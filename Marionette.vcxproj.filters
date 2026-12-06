@@ -1,102 +1,135 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="ソース ファイル">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    <Filter Include="Source">
+      <UniqueIdentifier>{9B4861AA-1F04-4FAE-8F0E-D5FFB420ACFA}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル">
-      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
-      <Extensions>h;hpp;hxx;hm;inl;inc;xsd</Extensions>
+    <Filter Include="Source\Private">
+      <UniqueIdentifier>{1B298697-5C97-4F86-8837-4180ABBFABEE}</UniqueIdentifier>
     </Filter>
-    <Filter Include="リソース ファイル">
-      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
-      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
+    <Filter Include="Source\Private\Actor">
+      <UniqueIdentifier>{8C96778C-14B9-46A7-899F-F4BFAD3CF801}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Private\App">
+      <UniqueIdentifier>{36FECEF4-C196-4FFE-943C-946A8BACB8B7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Private\GamePlay">
+      <UniqueIdentifier>{EC648301-AD53-4CA3-AABD-E149626DFFD5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Private\Input">
+      <UniqueIdentifier>{8779BE89-A06E-4703-93D6-977085781EB1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Private\Memory">
+      <UniqueIdentifier>{25FD806A-12F8-4EBC-BA29-621EE2E5B896}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Private\Render">
+      <UniqueIdentifier>{823D34A5-3C74-4C7F-B78F-DB73F7161C3D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Public">
+      <UniqueIdentifier>{02DE1D4F-BAC2-403E-BB85-87238F463345}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Public\Actor">
+      <UniqueIdentifier>{3F85AB42-7D25-4106-9F76-188478494686}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Public\App">
+      <UniqueIdentifier>{277E7695-6145-4F6F-9758-C5130EF8742F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Public\GamePlay">
+      <UniqueIdentifier>{0403E999-8B80-44A7-886D-83B506CBECDB}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Public\Input">
+      <UniqueIdentifier>{58C0E64F-4690-4954-B3B0-929998C67502}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Public\Memory">
+      <UniqueIdentifier>{B5636996-90D1-458A-8F3C-B499C7138943}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Public\Render">
+      <UniqueIdentifier>{0FE730D1-3B12-4E2E-8B4D-69D09E0EA55E}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="balloongame.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="Source\Private\Actor\actor.cpp">
+      <Filter>Source\Private\Actor</Filter>
     </ClCompile>
-    <ClCompile Include="ingameplay.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="Source\Private\Actor\balloon.cpp">
+      <Filter>Source\Private\Actor</Filter>
     </ClCompile>
-    <ClCompile Include="draw.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="Source\Private\Actor\player.cpp">
+      <Filter>Source\Private\Actor</Filter>
     </ClCompile>
-    <ClCompile Include="projview.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="Source\Private\App\main.cpp">
+      <Filter>Source\Private\App</Filter>
     </ClCompile>
-    <ClCompile Include="keybdmouse.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="Source\Private\GamePlay\balloongame.cpp">
+      <Filter>Source\Private\GamePlay</Filter>
     </ClCompile>
-    <ClCompile Include="main.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="Source\Private\GamePlay\ingameplay.cpp">
+      <Filter>Source\Private\GamePlay</Filter>
     </ClCompile>
-    <ClCompile Include="ezUtil.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="Source\Private\Input\inputsys.cpp">
+      <Filter>Source\Private\Input</Filter>
     </ClCompile>
-    <ClCompile Include="shapes.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="Source\Private\Input\keybdmouse.cpp">
+      <Filter>Source\Private\Input</Filter>
     </ClCompile>
-    <ClCompile Include="heapsys.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="Source\Private\Memory\heapsys.cpp">
+      <Filter>Source\Private\Memory</Filter>
     </ClCompile>
-    <ClCompile Include="inputsys.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="Source\Private\Memory\memsys.cpp">
+      <Filter>Source\Private\Memory</Filter>
     </ClCompile>
-    <ClCompile Include="memsys.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="Source\Private\Render\draw.cpp">
+      <Filter>Source\Private\Render</Filter>
     </ClCompile>
-    <ClCompile Include="balloon.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="Source\Private\Render\ezUtil.cpp">
+      <Filter>Source\Private\Render</Filter>
     </ClCompile>
-    <ClCompile Include="actor.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="Source\Private\Render\projview.cpp">
+      <Filter>Source\Private\Render</Filter>
     </ClCompile>
-    <ClCompile Include="player.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="Source\Private\Render\shapes.cpp">
+      <Filter>Source\Private\Render</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="common.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="Source\Private\Render\font.h">
+      <Filter>Source\Private\Render</Filter>
     </ClInclude>
-    <ClInclude Include="balloongame.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="Source\Public\Actor\actor.h">
+      <Filter>Source\Public\Actor</Filter>
     </ClInclude>
-    <ClInclude Include="ingameplay.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="Source\Public\Actor\balloon.h">
+      <Filter>Source\Public\Actor</Filter>
     </ClInclude>
-    <ClInclude Include="ezUtil.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="Source\Public\Actor\player.h">
+      <Filter>Source\Public\Actor</Filter>
     </ClInclude>
-    <ClInclude Include="font.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="Source\Public\App\common.h">
+      <Filter>Source\Public\App</Filter>
     </ClInclude>
-    <ClInclude Include="glheaders.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="Source\Public\GamePlay\balloongame.h">
+      <Filter>Source\Public\GamePlay</Filter>
     </ClInclude>
-    <ClInclude Include="shapes.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="Source\Public\GamePlay\ingameplay.h">
+      <Filter>Source\Public\GamePlay</Filter>
     </ClInclude>
-    <ClInclude Include="heapsys.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="Source\Public\Input\inputsys.h">
+      <Filter>Source\Public\Input</Filter>
     </ClInclude>
-    <ClInclude Include="inputsys.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="Source\Public\Memory\heapsys.h">
+      <Filter>Source\Public\Memory</Filter>
     </ClInclude>
-    <ClInclude Include="memsys.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="Source\Public\Memory\memsys.h">
+      <Filter>Source\Public\Memory</Filter>
     </ClInclude>
-    <ClInclude Include="balloon.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="Source\Public\Render\ezUtil.h">
+      <Filter>Source\Public\Render</Filter>
     </ClInclude>
-    <ClInclude Include="actor.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="Source\Public\Render\glheaders.h">
+      <Filter>Source\Public\Render</Filter>
     </ClInclude>
-    <ClInclude Include="player.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="Source\Public\Render\shapes.h">
+      <Filter>Source\Public\Render</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

@@ -11,8 +11,8 @@
 #include <math.h>
 #include <string.h>
 #include <stdlib.h>
-#include "ezUtil.h"
-#include "heapsys.h"
+#include "Render/ezUtil.h"
+#include "Memory/heapsys.h"
 #include "font.h"
 
 #define EZ_DEGREE (180.0/3.1415926)

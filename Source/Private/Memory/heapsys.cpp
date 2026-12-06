@@ -1,7 +1,7 @@
 /******************************************************************************
  * heapsys.cpp: 汎用ヒープ（mimalloc） */
 
-#include "heapsys.h"
+#include "Memory/heapsys.h"
 
 #include <cstdio>
 

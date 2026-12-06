@@ -1,12 +1,12 @@
 /******************************************************************************
  * player.cpp: プレイヤー（赤い立方体）のデータと描画 */
 
-#include "player.h"
+#include "Actor/player.h"
 
 #include <cmath>
 
-#include "glheaders.h"
-#include "shapes.h"
+#include "Render/glheaders.h"
+#include "Render/shapes.h"
 
 // draw.cpp
 void setMaterialRedPlastic( void );

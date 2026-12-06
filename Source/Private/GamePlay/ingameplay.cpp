@@ -1,7 +1,7 @@
 /******************************************************************************
  * ingameplay.cpp: インゲームの進行を管理する基底クラス */
 
-#include "ingameplay.h"
+#include "GamePlay/ingameplay.h"
 
 bool InGamePlay::Start()
 {

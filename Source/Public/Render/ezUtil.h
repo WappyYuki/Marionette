@@ -9,7 +9,7 @@
  */
 //##############################################################################
 
-#include "glheaders.h"
+#include "Render/glheaders.h"
 
 //----------------------------------------------------------------------- ezFont
 /* ezFont_* : GRAPHIC TEXT UTILITY FUNCTIONS

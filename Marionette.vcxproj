@@ -59,7 +59,7 @@
       <!-- ソースも文字列リテラルも UTF-8。__cplusplus を正しい値にする（mimalloc-new-delete.h の aligned 版が有効になる） -->
       <AdditionalOptions>/utf-8 /Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
       <!-- mimalloc のヘッダー。本体は ThirdParty/mimalloc/mimalloc-dll.vcxproj の DLL をリンクする（heapsys.h 参照） -->
-      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\ThirdParty\mimalloc\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\Source\Public;$(MSBuildProjectDirectory)\ThirdParty\mimalloc\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_CONSOLE;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
@@ -91,35 +91,35 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="actor.cpp" />
-    <ClCompile Include="balloon.cpp" />
-    <ClCompile Include="balloongame.cpp" />
-    <ClCompile Include="draw.cpp" />
-    <ClCompile Include="ezUtil.cpp" />
-    <ClCompile Include="ingameplay.cpp" />
-    <ClCompile Include="heapsys.cpp" />
-    <ClCompile Include="main.cpp" />
-    <ClCompile Include="memsys.cpp" />
-    <ClCompile Include="player.cpp" />
-    <ClCompile Include="inputsys.cpp" />
-    <ClCompile Include="keybdmouse.cpp" />
-    <ClCompile Include="projview.cpp" />
-    <ClCompile Include="shapes.cpp" />
+    <ClCompile Include="Source\Private\Actor\actor.cpp" />
+    <ClCompile Include="Source\Private\Actor\balloon.cpp" />
+    <ClCompile Include="Source\Private\GamePlay\balloongame.cpp" />
+    <ClCompile Include="Source\Private\Render\draw.cpp" />
+    <ClCompile Include="Source\Private\Render\ezUtil.cpp" />
+    <ClCompile Include="Source\Private\GamePlay\ingameplay.cpp" />
+    <ClCompile Include="Source\Private\Memory\heapsys.cpp" />
+    <ClCompile Include="Source\Private\App\main.cpp" />
+    <ClCompile Include="Source\Private\Memory\memsys.cpp" />
+    <ClCompile Include="Source\Private\Actor\player.cpp" />
+    <ClCompile Include="Source\Private\Input\inputsys.cpp" />
+    <ClCompile Include="Source\Private\Input\keybdmouse.cpp" />
+    <ClCompile Include="Source\Private\Render\projview.cpp" />
+    <ClCompile Include="Source\Private\Render\shapes.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="actor.h" />
-    <ClInclude Include="balloon.h" />
-    <ClInclude Include="balloongame.h" />
-    <ClInclude Include="common.h" />
-    <ClInclude Include="ingameplay.h" />
-    <ClInclude Include="ezUtil.h" />
-    <ClInclude Include="font.h" />
-    <ClInclude Include="glheaders.h" />
-    <ClInclude Include="heapsys.h" />
-    <ClInclude Include="inputsys.h" />
-    <ClInclude Include="memsys.h" />
-    <ClInclude Include="player.h" />
-    <ClInclude Include="shapes.h" />
+    <ClInclude Include="Source\Public\Actor\actor.h" />
+    <ClInclude Include="Source\Public\Actor\balloon.h" />
+    <ClInclude Include="Source\Public\GamePlay\balloongame.h" />
+    <ClInclude Include="Source\Public\App\common.h" />
+    <ClInclude Include="Source\Public\GamePlay\ingameplay.h" />
+    <ClInclude Include="Source\Public\Render\ezUtil.h" />
+    <ClInclude Include="Source\Private\Render\font.h" />
+    <ClInclude Include="Source\Public\Render\glheaders.h" />
+    <ClInclude Include="Source\Public\Memory\heapsys.h" />
+    <ClInclude Include="Source\Public\Input\inputsys.h" />
+    <ClInclude Include="Source\Public\Memory\memsys.h" />
+    <ClInclude Include="Source\Public\Actor\player.h" />
+    <ClInclude Include="Source\Public\Render\shapes.h" />
   </ItemGroup>
   <ItemGroup>
     <!-- mimalloc の DLL。ビルドの順番を決めるためだけに参照する（Marionette より先にビルドされる）。

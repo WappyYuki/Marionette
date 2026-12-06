@@ -1,14 +1,14 @@
 /******************************************************************************
  * balloon.cpp: 風船のデータと描画 */
 
-#include "balloon.h"
+#include "Actor/balloon.h"
 
 #include <cmath>
 #include <cstdio>
 #include <type_traits>
 
-#include "glheaders.h"
-#include "shapes.h"
+#include "Render/glheaders.h"
+#include "Render/shapes.h"
 
 // balloongame.cpp
 float Random( float rmin, float rmax );

@@ -1,15 +1,15 @@
 /******************************************************************************
  * balloongame.cpp: 風船集めのインゲーム（以前の sim.cpp） */
 
-#include "balloongame.h"
+#include "GamePlay/balloongame.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <Windows.h>
 #include <math.h> //数学関数用ヘッダファイル
 
-#include "common.h"
-#include "balloon.h"
+#include "App/common.h"
+#include "Actor/balloon.h"
 
 SimDataT simdata; // 入力（keybdmouse.cpp）とカメラ（projview.cpp）が読み書きする共有データ
 

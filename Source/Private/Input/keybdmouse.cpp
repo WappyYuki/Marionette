@@ -3,9 +3,9 @@
  */
 #include <stdlib.h>
 #include <stdio.h>
-#include "inputsys.h"
+#include "Input/inputsys.h"
 
-#include "common.h"
+#include "App/common.h"
 
 extern SimDataT simdata;
 extern WindowDataT window;

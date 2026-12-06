@@ -1,8 +1,8 @@
 /******************************************************************************
  * memsys.cpp: 起動時にまとめて確保するメモリ（下回りは heapsys = mimalloc） */
 
-#include "memsys.h"
-#include "heapsys.h"
+#include "Memory/memsys.h"
+#include "Memory/heapsys.h"
 
 #include <cstdio>
 #include <cstdint>

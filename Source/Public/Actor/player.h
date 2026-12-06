@@ -6,7 +6,7 @@
 #ifndef __PLAYER_H__
 #define __PLAYER_H__
 
-#include "actor.h"
+#include "Actor/actor.h"
 
 class Player : public Actor {
 public:

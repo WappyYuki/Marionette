@@ -1,11 +1,11 @@
 /******************************************************************************
  * shapes.cpp: 基本形状の描画 */
 
-#include "shapes.h"
+#include "Render/shapes.h"
 
 #include <array>
 
-#include "glheaders.h"
+#include "Render/glheaders.h"
 
 namespace {
 

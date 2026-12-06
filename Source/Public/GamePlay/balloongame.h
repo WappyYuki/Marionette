@@ -7,9 +7,9 @@
 #ifndef __BALLOONGAME_H__
 #define __BALLOONGAME_H__
 
-#include "ingameplay.h"
-#include "memsys.h"
-#include "player.h"
+#include "GamePlay/ingameplay.h"
+#include "Memory/memsys.h"
+#include "Actor/player.h"
 
 class BalloonSet;
 

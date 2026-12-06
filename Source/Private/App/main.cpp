@@ -6,12 +6,12 @@
 #include <cstdio>
 #include <cstdlib>
 
-#include "glheaders.h"
-#include "inputsys.h"
-#include "memsys.h"
+#include "Render/glheaders.h"
+#include "Input/inputsys.h"
+#include "Memory/memsys.h"
 
-#include "balloongame.h"
-#include "common.h"
+#include "GamePlay/balloongame.h"
+#include "App/common.h"
 
 //-------- callback functions
 void display( void );
