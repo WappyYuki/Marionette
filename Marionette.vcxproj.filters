@@ -57,6 +57,12 @@
     <ClCompile Include="Source\Private\ScriptVM\trace.cpp">
       <Filter>Source\Private\ScriptVM</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Private\ScriptVM\debugger.cpp">
+      <Filter>Source\Private\ScriptVM</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Private\ScriptVM\dapserver.cpp">
+      <Filter>Source\Private\ScriptVM</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Private\ScriptVM\calcsample.cpp">
       <Filter>Source\Private\ScriptVM</Filter>
     </ClCompile>
@@ -120,6 +126,15 @@
       <Filter>Source\Public\Script</Filter>
     </ClInclude>
     <ClInclude Include="Source\Private\ScriptVM\trace.h">
+      <Filter>Source\Private\ScriptVM</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Private\ScriptVM\debugger.h">
+      <Filter>Source\Private\ScriptVM</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Private\ScriptVM\dapserver.h">
+      <Filter>Source\Private\ScriptVM</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Private\ScriptVM\minijson.h">
       <Filter>Source\Private\ScriptVM</Filter>
     </ClInclude>
     <ClInclude Include="Source\Private\ScriptVM\bytecode.h">

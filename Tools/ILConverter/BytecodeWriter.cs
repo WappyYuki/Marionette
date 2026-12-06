@@ -19,7 +19,7 @@ namespace ILConverter
     //   ┌──────────────────────────── ファイルの先頭
     //   │ ヘッダ（64 バイト）
     //   │   +0  char[4] 'M' 'V' 'M' 'B'   識別子
-    //   │   +4  u16     版（今は 3）
+    //   │   +4  u16     版（今は 4）
     //   │   +6  u16     ヘッダの大きさ（64）
     //   │   +8  u32     文字列表の位置（ファイル先頭からのバイト数）
     //   │   +12 u32     文字列表の大きさ（バイト）
@@ -68,13 +68,13 @@ namespace ILConverter
     //   │ 行番号表: 1 つ 12 バイト（docs/vm-trace.md）。メソッドごとに命令位置の順に続けて並ぶ。
     //   │   「この命令位置から、C# のこのファイル・この行の処理」。次の行番号の位置までは同じ行
     //   │   +0  u32 命令位置（メソッドの先頭からの 16 ビット単位の位置）
-    //   │   +4  u32 ファイル名（文字列表の位置）。例 "Player.cs"
+    //   │   +4  u32 ソースのフルパス（文字列表の位置）。例 "D:\work\Marionette\GameContent\Player.cs"
     //   │   +8  u32 行（1 から。0 は「対応する C# の行なし」）
     //   ├────────────────────────────
     //   │ レジスタ表: 1 つ 8 バイト。メソッドごとにレジスタの数だけ続けて並ぶ（トレースの表示用）
     //   │   +0  u32 名前（文字列表の位置）。例 "this" "a" "l0" "st0_i4"
     //   │   +4  u8  種類（VmValueKind）
-    //   │   +5  u8  予備（0）
+    //   │   +5  u8  役割（VmRegRole: 0=引数 1=名前のあるローカル変数 2=コンパイラのローカル変数 3=評価スタック用）
     //   │   +6  u16 予備（0）
     //   ├────────────────────────────
     //   │ コード: 全メソッドの命令列（u16 の並び。命令の形は Bytecode.cs）
@@ -83,7 +83,7 @@ namespace ILConverter
     // 同じ内容を人が読める形にした一覧（GameContent.mvm.txt）も一緒に書き出す。
     internal sealed class BytecodeWriter
     {
-        public const ushort Version = 3;
+        public const ushort Version = 4;
         private const int HeaderSize = 64;
         private const int MethodRecordSize = 32;
         private const int LineRecordSize = 12;
@@ -179,7 +179,7 @@ namespace ILConverter
             var regNamePos = new List<uint>();
             foreach (var m in methods)
             {
-                foreach (var (_, pos) in m.Lines) lineFiles.Add(AddString(pos.HasLine ? pos.FileName : ""));
+                foreach (var (_, pos) in m.Lines) lineFiles.Add(AddString(pos.HasLine ? pos.File : ""));
                 foreach (string n in m.RegNames) regNamePos.Add(AddString(n));
             }
 
@@ -283,11 +283,12 @@ namespace ILConverter
                 int regIndex = 0;
                 foreach (var m in methods)
                 {
-                    foreach (var kind in m.RegKinds)
+                    for (int r = 0; r < m.RegCount; ++r)
                     {
+                        var kind = m.RegKinds[r];
                         w.Write(regNamePos[regIndex++]);
                         w.Write((byte)(kind switch { StackKind.I4 => VmValueKind.I4, StackKind.R4 => VmValueKind.R4, StackKind.I8 => VmValueKind.I8, StackKind.R8 => VmValueKind.R8, _ => VmValueKind.Ref }));
-                        w.Write((byte)0);
+                        w.Write((byte)m.RegRoles[r]);
                         w.Write((ushort)0);
                     }
                 }

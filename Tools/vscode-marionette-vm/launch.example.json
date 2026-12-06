@@ -1,0 +1,28 @@
+{
+  // リポジトリの .vscode/launch.json にこの中身を入れる（docs/vm-debugger-d3.md）
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "marionette-vm",
+      "request": "launch",
+      "name": "Marionette（VM で C# をデバッグ）",
+      "program": "${workspaceFolder}/bin/x64/Debug/Marionette.exe",
+      "args": [],
+      "port": 4711
+    },
+    {
+      "type": "marionette-vm",
+      "request": "launch",
+      "name": "四則演算のサンプル（--vmcalc 7 3）",
+      "program": "${workspaceFolder}/bin/x64/Debug/Marionette.exe",
+      "args": [ "--vmcalc", "7", "3" ],
+      "port": 4711
+    },
+    {
+      "type": "marionette-vm",
+      "request": "attach",
+      "name": "起動済みの Marionette.exe --vmdap につなぐ",
+      "port": 4711
+    }
+  ]
+}

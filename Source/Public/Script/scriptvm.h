@@ -65,7 +65,7 @@ namespace scriptvm {
     void *NewObject( const TypeInfo *type );
     void DeleteObject( void *object );
 
-    //-------- 実行トレース（Source/Private/ScriptVM/trace.cpp、docs/vm-trace.md）※作りかけ
+    //-------- 実行トレース（Source/Private/ScriptVM/trace.cpp、docs/vm-trace.md）
     struct TraceOptions {
         bool enabled = false;
         const char *filter = nullptr;   // メソッド名の部分一致。nullptr なら全メソッド
@@ -75,6 +75,19 @@ namespace scriptvm {
     TraceOptions ParseTraceOptions( int argc, char *argv[] );
     void SetTrace( const TraceOptions &options );
     void TraceEndFrame(); // ゲームの毎フレームの終わりに呼ぶ
+
+    //-------- デバッガ（Source/Private/ScriptVM/debugger.cpp、docs/vm-debugger-d1.md）
+    // --vmbreak=Player.cs:56 を全て読み、ブレークポイントを置く（.mvm を読んだ後に呼ぶ）。
+    // 止まるとコンソールでコマンド（c n s o bt p r b q h）を受け付ける
+    void SetBreakpointsFromArgs( int argc, char *argv[] );
+
+    // --vmdap（ポート 4711）/ --vmdap=ポート があれば、DAP の待ち受けを始め、VS Code などのデバッガが
+    // つながってブレークポイントを送り終えるまで待つ（docs/vm-debugger-d3.md）。無ければ何もせず true
+    bool StartDebugServerFromArgs( int argc, char *argv[] );
+    // ゲームの毎フレームの終わりに呼ぶ（動いている間に届いた DAP の要求を処理する）
+    void DebugPollFrame();
+    // 終了時に呼ぶ（デバッガに終了を知らせて切る）
+    void DebugShutdown();
 
     //-------- 動作確認（Source/Private/ScriptVM/selftest.cpp）
     // exe と同じフォルダーの mvmFileName を読み、Calculator の各メソッドと Player の 2000 フレームを

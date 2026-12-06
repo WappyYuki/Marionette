@@ -110,6 +110,8 @@
   <!-- VM は Debug ビルドだけに入れる（計画書 8.1。Release は ILConverter の C++ 変換を使う予定） -->
   <ItemGroup Condition="'$(Configuration)'=='Debug'">
     <ClCompile Include="Source\Private\ScriptVM\calcsample.cpp" />
+    <ClCompile Include="Source\Private\ScriptVM\dapserver.cpp" />
+    <ClCompile Include="Source\Private\ScriptVM\debugger.cpp" />
     <ClCompile Include="Source\Private\ScriptVM\interpreter.cpp" />
     <ClCompile Include="Source\Private\ScriptVM\loader.cpp" />
     <ClCompile Include="Source\Private\ScriptVM\scriptvm.cpp" />
@@ -132,6 +134,9 @@
     <ClInclude Include="Source\Public\Render\shapes.h" />
     <ClInclude Include="Source\Public\Script\scriptvm.h" />
     <ClInclude Include="Source\Private\ScriptVM\bytecode.h" />
+    <ClInclude Include="Source\Private\ScriptVM\dapserver.h" />
+    <ClInclude Include="Source\Private\ScriptVM\minijson.h" />
+    <ClInclude Include="Source\Private\ScriptVM\debugger.h" />
     <ClInclude Include="Source\Private\ScriptVM\interpreter.h" />
     <ClInclude Include="Source\Private\ScriptVM\loader.h" />
     <ClInclude Include="Source\Private\ScriptVM\trace.h" />

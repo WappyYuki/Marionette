@@ -1,0 +1,47 @@
+{
+  "name": "marionette-vm",
+  "displayName": "Marionette VM デバッガ",
+  "description": "Marionette の VM で動く GameContent の C# に、VS Code からブレークポイントを置く（docs/vm-debugger-d3.md）",
+  "version": "0.1.0",
+  "publisher": "marionette-local",
+  "private": true,
+  "engines": { "vscode": "^1.80.0" },
+  "categories": [ "Debuggers" ],
+  "main": "./extension.js",
+  "activationEvents": [ "onDebugResolve:marionette-vm", "onDebugDynamicConfigurations:marionette-vm" ],
+  "contributes": {
+    "breakpoints": [ { "language": "csharp" } ],
+    "debuggers": [
+      {
+        "type": "marionette-vm",
+        "label": "Marionette VM",
+        "languages": [ "csharp" ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [ "program" ],
+            "properties": {
+              "program": { "type": "string", "description": "Marionette.exe（Debug）のパス" },
+              "args": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Marionette.exe に渡す引数（--vmdap は自動で付く）" },
+              "port": { "type": "number", "default": 4711, "description": "VM の DAP サーバーのポート" }
+            }
+          },
+          "attach": {
+            "properties": {
+              "port": { "type": "number", "default": 4711, "description": "--vmdap で起動済みの Marionette.exe のポート" }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "marionette-vm",
+            "request": "launch",
+            "name": "Marionette（VM で C# をデバッグ）",
+            "program": "${workspaceFolder}/bin/x64/Debug/Marionette.exe",
+            "args": [],
+            "port": 4711
+          }
+        ]
+      }
+    ]
+  }
+}

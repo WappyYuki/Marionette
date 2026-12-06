@@ -79,6 +79,15 @@ namespace ILConverter
     // 値の種類。メソッドの戻り値・フィールドの種類として .mvm に書く（bytecode.h の ValueKind と一致させる）
     internal enum VmValueKind : byte { Void = 0, I4 = 1, I8 = 2, R4 = 3, R8 = 4, Ref = 5 }
 
+    // レジスタの役割（bytecode.h の RegRole と一致させる。docs/vm-debugger-plan.md 2.4）
+    internal enum VmRegRole : byte
+    {
+        Arg = 0,      // 引数（this を含む）
+        Local = 1,    // C# で名前のあるローカル変数
+        Hidden = 2,   // コンパイラが足したローカル変数（名前なし）
+        Stack = 3,    // 評価スタック用
+    }
+
     // MATHF 命令で呼べる関数（bytecode.h の MathFunc と一致させる）。どれも float を1つ取り float を返す
     internal enum VmMathF : ushort { Sin = 0, Cos = 1, Tan = 2, Sqrt = 3, Abs = 4, Floor = 5, Ceiling = 6 }
 

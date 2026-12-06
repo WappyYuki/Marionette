@@ -265,21 +265,35 @@ int main( int argc, char *argv[] )
 	// 「Marionette.exe --vmcalc 7 3」は、C# の四則演算を VM で呼ぶサンプル（calcsample.cpp）だけを動かして終わる
 	// 「--vmtrace」「--vmtrace=Player::UpdateLift」「--vmtrace-frames=3」は、VM の実行トレース（docs/vm-trace.md）
 	const scriptvm::TraceOptions vmTrace = scriptvm::ParseTraceOptions( argc, argv );
+	// 「--vmbreak=Player.cs:56」は、その行で止まるデバッガ（docs/vm-debugger-d1.md）
+	// 「--vmdap」は、VS Code / Visual Studio とつなぐデバッガ（DAP。docs/vm-debugger-d3.md）
 	if( argc > 1 && std::strcmp( argv[1], "--vmcalc" ) == 0 ){
+		if( scriptvm::LoadBesideExe( "GameContent.mvm" ) ){
+			scriptvm::SetBreakpointsFromArgs( argc, argv );
+			scriptvm::StartDebugServerFromArgs( argc, argv );
+		}
 		scriptvm::SetTrace( vmTrace );
 		const int code = scriptvm::RunCalculatorSample( "GameContent.mvm", argc - 2, argv + 2 );
+		scriptvm::DebugShutdown();
 		memsys::Shutdown();
 		return code;
 	}
 	{
 		const bool vmTestOnly = ( argc > 1 && std::strcmp( argv[1], "--vmtest" ) == 0 );
-		if( vmTestOnly ) scriptvm::SetTrace( vmTrace ); // ゲームの時は、動作確認はトレースせずゲームからにする
+		if( vmTestOnly ){ // ゲームの時は、動作確認はトレース・デバッグせず、ゲームが始まってからにする
+			if( scriptvm::LoadBesideExe( "GameContent.mvm" ) ) scriptvm::SetBreakpointsFromArgs( argc, argv );
+			scriptvm::SetTrace( vmTrace );
+		}
 		const bool vmPassed = scriptvm::RunSelfTest( "GameContent.mvm" );
 		if( vmTestOnly ){
 			memsys::Shutdown();
 			return vmPassed ? 0 : 1;
 		}
-		scriptvm::SetTrace( vmTrace ); // ここからゲーム（Player::Init を含む）をトレースする
+		if( scriptvm::IsLoaded() ){
+			scriptvm::SetBreakpointsFromArgs( argc, argv );
+			scriptvm::StartDebugServerFromArgs( argc, argv ); // --vmdap: デバッガがつながるまで待つ
+		}
+		scriptvm::SetTrace( vmTrace ); // ここからゲーム（Player::Init を含む）をトレース・デバッグする
 	}
 #endif
 
@@ -327,6 +341,7 @@ int main( int argc, char *argv[] )
 		display();
 #if MARIONETTE_VM
 		scriptvm::TraceEndFrame(); // --vmtrace-frames=N の数え上げ
+		scriptvm::DebugPollFrame(); // 動いている間に届いたデバッガ（DAP）の要求
 #endif
 	}
 
@@ -336,6 +351,9 @@ int main( int argc, char *argv[] )
 	game = nullptr;
 	inputsys::Shutdown();
 	shutdownWindow();
+#if MARIONETTE_VM
+	scriptvm::DebugShutdown(); // デバッガ（DAP）に終了を知らせる
+#endif
 
 	memsys::PrintStats();
 	memsys::Shutdown();

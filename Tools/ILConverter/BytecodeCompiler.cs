@@ -42,6 +42,8 @@ namespace ILConverter
         private readonly List<StackKind> argKinds = new();
         private readonly List<string> regNames = new();
         private readonly List<StackKind> regKinds = new();   // レジスタごとの値の種類（トレース表示用）
+        private readonly List<VmRegRole> regRoles = new();   // レジスタごとの役割（デバッガが「C# の変数」だけを出すため）
+        private readonly MethodDefinitionHandle handle;
         private ImmutableArray<CppType> locals = ImmutableArray<CppType>.Empty;
 
         // 評価スタック。stack[i] は深さ i の値の種類
@@ -73,6 +75,7 @@ namespace ILConverter
         // レジスタごとの名前（this・a・l0・st0_i4 など）と種類（.mvm のレジスタ表。トレースの表示に使う）
         public IReadOnlyList<string> RegNames => regNames;
         public IReadOnlyList<StackKind> RegKinds => regKinds;
+        public IReadOnlyList<VmRegRole> RegRoles => regRoles;
 
         // fields は .mvm に入れる型のフィールドの置き場所（BytecodeWriter が決める）
         public BytecodeCompiler(MetadataReader md, PEReader pe, CppTypeProvider types,
@@ -81,6 +84,7 @@ namespace ILConverter
         {
             this.debugInfo = debugInfo;
             if (debugInfo != null) sequencePoints = debugInfo.SequencePoints(handle);
+            this.handle = handle;
             this.md = md;
             this.pe = pe;
             this.types = types;
@@ -104,12 +108,14 @@ namespace ILConverter
                 argKinds.Add(StackKind.Ref);
                 regNames.Add("this");
                 regKinds.Add(StackKind.Ref);
+                regRoles.Add(VmRegRole.Arg);
             }
             for (int i = 0; i < signature.ParameterTypes.Length; ++i)
             {
                 argKinds.Add(CheckKind(signature.ParameterTypes[i].Kind, $"引数 {names[i]}"));
                 regNames.Add(names[i]);
                 regKinds.Add(argKinds[^1]);
+                regRoles.Add(VmRegRole.Arg);
             }
         }
 
@@ -121,10 +127,21 @@ namespace ILConverter
             {
                 locals = md.GetStandaloneSignature(body.LocalSignature).DecodeLocalSignature(types, null);
             }
+            var localNames = debugInfo?.LocalNames(handle) ?? new Dictionary<int, string>();
             for (int i = 0; i < locals.Length; ++i)
             {
                 CheckKind(locals[i].Kind, $"ローカル変数 l{i}");
-                regNames.Add("l" + i);
+                // C# での名前が PDB にあれば使う（lift など）。無いのはコンパイラが足した変数で、l0 のまま
+                if (localNames.TryGetValue(i, out string? localName))
+                {
+                    regNames.Add(localName);
+                    regRoles.Add(VmRegRole.Local);
+                }
+                else
+                {
+                    regNames.Add("l" + i);
+                    regRoles.Add(VmRegRole.Hidden);
+                }
                 regKinds.Add(locals[i].Kind);
             }
 
@@ -496,6 +513,7 @@ namespace ILConverter
                 reg = regNames.Count;
                 regNames.Add($"st{depth}_{kind switch { StackKind.R4 => "f4", StackKind.Ref => "o", _ => "i4" }}");
                 regKinds.Add(kind);
+                regRoles.Add(VmRegRole.Stack);
                 stackRegs.Add((depth, kind), reg);
             }
             return reg;

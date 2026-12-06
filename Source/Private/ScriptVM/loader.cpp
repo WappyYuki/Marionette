@@ -115,6 +115,15 @@ namespace scriptvm {
         }
     }
 
+    const char *FileName( const char *path )
+    {
+        const char *name = path;
+        for( const char *p = path; *p != '\0'; ++p ){
+            if( *p == '\\' || *p == '/' ) name = p + 1;
+        }
+        return name;
+    }
+
     const LineInfo *FindLine( const MethodInfo &method, std::uint32_t pc )
     {
         // 命令位置の順に並んでいるので、pc 以下で一番後ろのものを探す（数が少ないので前から順に見る）
@@ -218,7 +227,8 @@ namespace scriptvm {
             std::memcpy( &record, data + header.regsOffset + i * sizeof( RegRecord ), sizeof( record ) );
             if( record.name >= header.stringsSize ) return fail( path, "レジスタ名が文字列表の外" );
             if( record.kind > static_cast<std::uint8_t>( ValueKind::Ref ) ) return fail( path, "レジスタの種類が不正" );
-            regs[i] = RegInfo{ strings + record.name, static_cast<ValueKind>( record.kind ) };
+            if( record.role > static_cast<std::uint8_t>( RegRole::Stack ) ) return fail( path, "レジスタの役割が不正" );
+            regs[i] = RegInfo{ strings + record.name, static_cast<ValueKind>( record.kind ), static_cast<RegRole>( record.role ) };
         }
 
         //-------- メソッド表 → MethodInfo の表

@@ -170,7 +170,7 @@ namespace scriptvm::bytecode {
     //   レジスタ表   … RegRecord × regCount（メソッドごとにレジスタの数だけ。トレースの表示用）
     //   コード       … uint16_t × codeUnits（全メソッドの命令列）
     constexpr char kMagic[4] = { 'M', 'V', 'M', 'B' };
-    constexpr std::uint16_t kVersion = 3;
+    constexpr std::uint16_t kVersion = 4;
 
     struct FileHeader {
         char magic[4];               // 'MVMB'
@@ -228,15 +228,23 @@ namespace scriptvm::bytecode {
     // 「この命令位置から、C# のこのファイル・この行の処理」。次の行番号の命令位置までは同じ行
     struct LineRecord {
         std::uint32_t pc;            // 命令位置（メソッドの先頭からの 16 ビット単位）
-        std::uint32_t file;          // ファイル名（文字列表の位置）。例 "Player.cs"
+        std::uint32_t file;          // ソースのフルパス（文字列表の位置）。例 "D:/.../GameContent/Player.cs"
         std::uint32_t line;          // 行（1 から。0 は「対応する C# の行なし」）
     };
     static_assert( sizeof( LineRecord ) == 12 );
 
+    // レジスタの役割（Bytecode.cs の VmRegRole と同じ番号。docs/vm-debugger-plan.md 2.4）
+    enum class RegRole : std::uint8_t {
+        Arg = 0,      // 引数（this を含む）
+        Local = 1,    // C# で名前のあるローカル変数
+        Hidden = 2,   // コンパイラが足したローカル変数（名前なし。l0 など）
+        Stack = 3,    // 評価スタック用（st0_i4 など）
+    };
+
     struct RegRecord {
-        std::uint32_t name;          // 名前（文字列表の位置）。例 "this" "l0" "st0_i4"
+        std::uint32_t name;          // 名前（文字列表の位置）。例 "this" "lift" "l1" "st0_i4"
         std::uint8_t kind;           // ValueKind
-        std::uint8_t reserved0;
+        std::uint8_t role;           // RegRole
         std::uint16_t reserved1;
     };
     static_assert( sizeof( RegRecord ) == 8 );

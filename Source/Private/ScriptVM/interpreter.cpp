@@ -21,12 +21,14 @@
 #include "interpreter.h"
 #include "loader.h"
 #include "trace.h"
+#include "debugger.h"
 
 #include <bit>
 #include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <optional>
 
 namespace scriptvm {
 
@@ -112,14 +114,17 @@ namespace scriptvm {
     {
         // 呼び出しの階層に積む（実行時エラーの時に C# の行を出すため。命令ごとではなく呼び出しごとの処理）
         std::uint32_t pc = 0;
-        PushFrame( &method, &pc );
+        PushFrame( &method, &pc, regs );
 
+        // 「詳しく見る版」を使うのは、トレースする時か、デバッガ（ブレークポイント・ステップ）が有効な時だけ
         bool ok;
-        if( trace::ShouldTrace( method ) ){
-            trace::Tracer tracer( method, regs );
+        const bool tracing = trace::ShouldTrace( method );
+        if( tracing || debug::IsActive() ){
+            std::optional<trace::Tracer> tracer;
+            if( tracing ) tracer.emplace( method, regs );
             trace::Tracer *outer = activeTracer;
-            activeTracer = &tracer;
-            ok = run<true>( method, regs, ret, pc, &tracer );
+            activeTracer = tracer ? &*tracer : nullptr;
+            ok = run<true>( method, regs, ret, pc, activeTracer );
             activeTracer = outer;
         }else{
             ok = run<false>( method, regs, ret, pc, nullptr );
@@ -145,7 +150,11 @@ namespace scriptvm {
 
         for( ;; ){
             const std::uint16_t *ins = code + pc;
-            if constexpr( Trace ) tracer->Before( pc );
+            if constexpr( Trace ){
+                // デバッガ: 止まる条件ならここで止まってコマンドを待つ（debugger.cpp）。その後でトレースの行を書く
+                if( debug::IsActive() ) debug::OnInstruction( method, pc, tracer );
+                if( tracer != nullptr ) tracer->Before( pc );
+            }
             switch( static_cast<Op>( ins[0] ) ){
 
               //-------- 移動・定数・分岐・戻る
@@ -156,10 +165,10 @@ namespace scriptvm {
               case Op::BR:       pc = ins[1]; break;
               case Op::RET:                                         // R 形式。ins[1] が返すレジスタ
                   *ret = RD;
-                  if constexpr( Trace ) tracer->Return( ret );
+                  if constexpr( Trace ) if( tracer != nullptr ) tracer->Return( ret );
                   return true;
               case Op::RET_VOID:
-                  if constexpr( Trace ) tracer->Return( nullptr );
+                  if constexpr( Trace ) if( tracer != nullptr ) tracer->Return( nullptr );
                   return true;
 
               //-------- int の算術

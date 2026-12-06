@@ -79,6 +79,26 @@ namespace ILConverter
             return list;
         }
 
+        // ローカル変数の番号 → C# での名前（docs/vm-debugger-plan.md 2.4）。
+        // PDB の LocalScope（IL の範囲ごとの変数のまとまり）を全て見て、名前のある変数を集める。
+        // コンパイラが足した変数（switch の値の置き場など）は名前が無いので入らない。
+        // 同じ番号が別の範囲で別の名前に使われる時は、最初に見つけた名前にする（範囲ごとの区別は D2）
+        public Dictionary<int, string> LocalNames(MethodDefinitionHandle method)
+        {
+            var names = new Dictionary<int, string>();
+            foreach (var scopeHandle in pdb.GetLocalScopes(method))
+            {
+                var scope = pdb.GetLocalScope(scopeHandle);
+                foreach (var varHandle in scope.GetLocalVariables())
+                {
+                    var v = pdb.GetLocalVariable(varHandle);
+                    if ((v.Attributes & LocalVariableAttributes.DebuggerHidden) != 0) continue;
+                    names.TryAdd(v.Index, pdb.GetString(v.Name));
+                }
+            }
+            return names;
+        }
+
         // ソースの1行（一覧表示用）。ファイルが読めなければ null
         public string? SourceLine(SourcePos pos)
         {

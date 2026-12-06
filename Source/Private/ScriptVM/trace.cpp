@@ -95,7 +95,7 @@ namespace scriptvm {
         {
             const LineInfo *line = FindLine( method, pc );
             if( line == nullptr || line->line == 0 ) return "-";
-            return std::string( line->file ) + ":" + std::to_string( line->line );
+            return std::string( FileName( line->file ) ) + ":" + std::to_string( line->line );
         }
     }
 
@@ -142,15 +142,25 @@ namespace scriptvm {
     }
 
     //------------------------------------------------------------------------ 呼び出しの階層
-    void PushFrame( const MethodInfo *method, const std::uint32_t *pc )
+    void PushFrame( const MethodInfo *method, const std::uint32_t *pc, Slot *regs )
     {
-        if( frameCount < kMaxFrames ) frames[frameCount] = CallFrame{ method, pc };
+        if( frameCount < kMaxFrames ) frames[frameCount] = CallFrame{ method, pc, regs };
         ++frameCount;
     }
 
     void PopFrame()
     {
         --frameCount;
+    }
+
+    int CallDepth()
+    {
+        return frameCount;
+    }
+
+    const CallFrame *CallFrameAt( int i )
+    {
+        return ( i >= 0 && i < frameCount && i < kMaxFrames ) ? &frames[i] : nullptr;
     }
 
     void PrintCallStack()

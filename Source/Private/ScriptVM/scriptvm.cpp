@@ -75,6 +75,11 @@ namespace scriptvm {
         return false;
     }
 
+    const Module &LoadedModule()
+    {
+        return module;
+    }
+
     bool IsLoaded()
     {
         return loaded;

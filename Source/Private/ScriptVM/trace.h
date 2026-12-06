@@ -56,8 +56,13 @@ namespace scriptvm {
     struct CallFrame {
         const MethodInfo *method;
         const std::uint32_t *pc;
+        Slot *regs;                     // このフレームのレジスタ（デバッガが変数を読む）
     };
-    void PushFrame( const MethodInfo *method, const std::uint32_t *pc );
+    void PushFrame( const MethodInfo *method, const std::uint32_t *pc, Slot *regs );
+
+    // 今の呼び出しの深さと、i 番目（0 がいちばん外側）のフレーム
+    int CallDepth();
+    const CallFrame *CallFrameAt( int i );
     void PopFrame();
 
     // 呼び出しの階層を、C# のファイル・行と一緒に stderr に出す（新しい呼び出しが上）

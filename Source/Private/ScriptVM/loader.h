@@ -18,15 +18,19 @@ namespace scriptvm {
     //-------- C# の行番号（命令位置 pc から次の LineInfo の pc の手前までが、file の line 行）
     struct LineInfo {
         std::uint32_t pc;
-        const char *file;                 // 例 "Player.cs"
+        const char *file;                 // ソースのフルパス（表示には FileName() でファイル名だけを使う）
         std::uint32_t line;               // 0 は「対応する C# の行なし」
     };
 
-    //-------- レジスタの名前と種類（トレースの表示用）
+    //-------- レジスタの名前・種類・役割（トレースとデバッガの表示用）
     struct RegInfo {
-        const char *name;                 // 例 "this" "l0" "st0_i4"
+        const char *name;                 // 例 "this" "lift" "l1" "st0_i4"
         bytecode::ValueKind kind;
+        bytecode::RegRole role;
     };
+
+    // パスのファイル名の部分（"D:/a/b/Player.cs" → "Player.cs"）
+    const char *FileName( const char *path );
 
     //-------- 1つのメソッド（Script/scriptvm.h で前方宣言している型の中身）
     struct MethodInfo {
@@ -66,6 +70,9 @@ namespace scriptvm {
         const TypeInfo *types = nullptr;
         std::uint32_t typeCount = 0;
     };
+
+    // 今読み込んである .mvm（scriptvm.cpp が持っている。デバッガがブレークポイントを探すのに使う）
+    const Module &LoadedModule();
 
     // path を読んで検査し、*out に入れる。メモリは arena から確保する（解放しない）。
     // 失敗したら理由を stderr に出して false
