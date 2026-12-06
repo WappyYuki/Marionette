@@ -46,8 +46,32 @@
     <Filter Include="Source\Public\Render">
       <UniqueIdentifier>{0FE730D1-3B12-4E2E-8B4D-69D09E0EA55E}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source\Private\ScriptVM">
+      <UniqueIdentifier>{5A3C9E21-7B84-4D16-A0F2-3E6B9C1D8F47}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Public\Script">
+      <UniqueIdentifier>{C2E7D5B8-1F39-4A6E-9B04-8D5F2A7C3E61}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Source\Private\ScriptVM\trace.cpp">
+      <Filter>Source\Private\ScriptVM</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Private\ScriptVM\calcsample.cpp">
+      <Filter>Source\Private\ScriptVM</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Private\ScriptVM\interpreter.cpp">
+      <Filter>Source\Private\ScriptVM</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Private\ScriptVM\loader.cpp">
+      <Filter>Source\Private\ScriptVM</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Private\ScriptVM\scriptvm.cpp">
+      <Filter>Source\Private\ScriptVM</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Private\ScriptVM\selftest.cpp">
+      <Filter>Source\Private\ScriptVM</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Private\Actor\actor.cpp">
       <Filter>Source\Private\Actor</Filter>
     </ClCompile>
@@ -92,6 +116,21 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Source\Public\Script\scriptvm.h">
+      <Filter>Source\Public\Script</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Private\ScriptVM\trace.h">
+      <Filter>Source\Private\ScriptVM</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Private\ScriptVM\bytecode.h">
+      <Filter>Source\Private\ScriptVM</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Private\ScriptVM\interpreter.h">
+      <Filter>Source\Private\ScriptVM</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Private\ScriptVM\loader.h">
+      <Filter>Source\Private\ScriptVM</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Private\Render\font.h">
       <Filter>Source\Private\Render</Filter>
     </ClInclude>

@@ -75,7 +75,8 @@
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
     <ClCompile>
       <Optimization>Disabled</Optimization>
-      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- MARIONETTE_VM=1: GameContent の C# を VM（Source/Private/ScriptVM）で動かす。Release は今のまま（docs/vm-step1.md） -->
+      <PreprocessorDefinitions>_DEBUG;MARIONETTE_VM=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
@@ -106,6 +107,15 @@
     <ClCompile Include="Source\Private\Render\projview.cpp" />
     <ClCompile Include="Source\Private\Render\shapes.cpp" />
   </ItemGroup>
+  <!-- VM は Debug ビルドだけに入れる（計画書 8.1。Release は ILConverter の C++ 変換を使う予定） -->
+  <ItemGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile Include="Source\Private\ScriptVM\calcsample.cpp" />
+    <ClCompile Include="Source\Private\ScriptVM\interpreter.cpp" />
+    <ClCompile Include="Source\Private\ScriptVM\loader.cpp" />
+    <ClCompile Include="Source\Private\ScriptVM\scriptvm.cpp" />
+    <ClCompile Include="Source\Private\ScriptVM\selftest.cpp" />
+    <ClCompile Include="Source\Private\ScriptVM\trace.cpp" />
+  </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Public\Actor\actor.h" />
     <ClInclude Include="Source\Public\Actor\balloon.h" />
@@ -120,6 +130,11 @@
     <ClInclude Include="Source\Public\Memory\memsys.h" />
     <ClInclude Include="Source\Public\Actor\player.h" />
     <ClInclude Include="Source\Public\Render\shapes.h" />
+    <ClInclude Include="Source\Public\Script\scriptvm.h" />
+    <ClInclude Include="Source\Private\ScriptVM\bytecode.h" />
+    <ClInclude Include="Source\Private\ScriptVM\interpreter.h" />
+    <ClInclude Include="Source\Private\ScriptVM\loader.h" />
+    <ClInclude Include="Source\Private\ScriptVM\trace.h" />
   </ItemGroup>
   <ItemGroup>
     <!-- mimalloc の DLL。ビルドの順番を決めるためだけに参照する（Marionette より先にビルドされる）。

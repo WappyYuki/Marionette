@@ -5,6 +5,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 #include "Render/glheaders.h"
 #include "Input/inputsys.h"
@@ -12,6 +13,10 @@
 
 #include "GamePlay/balloongame.h"
 #include "App/common.h"
+
+#if MARIONETTE_VM
+#include "Script/scriptvm.h" // Debug ビルドだけ: C# を動かす VM（docs/vm-step1.md）
+#endif
 
 //-------- callback functions
 void display( void );
@@ -254,6 +259,30 @@ int main( int argc, char *argv[] )
 
 	if( !memsys::Init( memConfig ) ) return 1;
 
+#if MARIONETTE_VM
+	//-------- Debug ビルドだけ: GameContent.mvm を VM で動かし、.NET の結果と比べる（docs/vm-step1.md）
+	// 「Marionette.exe --vmtest」で起動した時は、確認だけしてウィンドウを開かずに終わる（終了コード 0 = 全部一致）
+	// 「Marionette.exe --vmcalc 7 3」は、C# の四則演算を VM で呼ぶサンプル（calcsample.cpp）だけを動かして終わる
+	// 「--vmtrace」「--vmtrace=Player::UpdateLift」「--vmtrace-frames=3」は、VM の実行トレース（docs/vm-trace.md）
+	const scriptvm::TraceOptions vmTrace = scriptvm::ParseTraceOptions( argc, argv );
+	if( argc > 1 && std::strcmp( argv[1], "--vmcalc" ) == 0 ){
+		scriptvm::SetTrace( vmTrace );
+		const int code = scriptvm::RunCalculatorSample( "GameContent.mvm", argc - 2, argv + 2 );
+		memsys::Shutdown();
+		return code;
+	}
+	{
+		const bool vmTestOnly = ( argc > 1 && std::strcmp( argv[1], "--vmtest" ) == 0 );
+		if( vmTestOnly ) scriptvm::SetTrace( vmTrace ); // ゲームの時は、動作確認はトレースせずゲームからにする
+		const bool vmPassed = scriptvm::RunSelfTest( "GameContent.mvm" );
+		if( vmTestOnly ){
+			memsys::Shutdown();
+			return vmPassed ? 0 : 1;
+		}
+		scriptvm::SetTrace( vmTrace ); // ここからゲーム（Player::Init を含む）をトレースする
+	}
+#endif
+
     if( !initWindow( argv[0] ) ){
 		shutdownWindow();
 		return 1;
@@ -296,6 +325,9 @@ int main( int argc, char *argv[] )
 		inputsys::Poll(); // キーボード・マウスのコールバックはここから呼ばれる
 		update();
 		display();
+#if MARIONETTE_VM
+		scriptvm::TraceEndFrame(); // --vmtrace-frames=N の数え上げ
+#endif
 	}
 
 	// インゲームを終えて片付ける（風船などのデストラクタを、memsys を閉じる前に呼ぶ）

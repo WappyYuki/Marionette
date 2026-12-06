@@ -9,6 +9,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "mimalloc-dll", "ThirdParty\
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "GameContent", "GameContent\GameContent.csproj", "{F170506B-AF4B-48D8-B23B-5F35D7B0F937}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ILConverter", "Tools\ILConverter\ILConverter.csproj", "{6B2C8E1D-4F3A-4C7B-9E25-1D8A7F0C3B64}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -27,6 +29,10 @@ Global
 		{F170506B-AF4B-48D8-B23B-5F35D7B0F937}.Debug|x64.Build.0 = Debug|Any CPU
 		{F170506B-AF4B-48D8-B23B-5F35D7B0F937}.Release|x64.ActiveCfg = Release|Any CPU
 		{F170506B-AF4B-48D8-B23B-5F35D7B0F937}.Release|x64.Build.0 = Release|Any CPU
+		{6B2C8E1D-4F3A-4C7B-9E25-1D8A7F0C3B64}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{6B2C8E1D-4F3A-4C7B-9E25-1D8A7F0C3B64}.Debug|x64.Build.0 = Debug|Any CPU
+		{6B2C8E1D-4F3A-4C7B-9E25-1D8A7F0C3B64}.Release|x64.ActiveCfg = Release|Any CPU
+		{6B2C8E1D-4F3A-4C7B-9E25-1D8A7F0C3B64}.Release|x64.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
